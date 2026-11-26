@@ -46,7 +46,8 @@ class CampaignTestBase(unittest.TestCase):
 		ensure_roles()
 		for email, role in USERS.items():
 			make_user(email, role)
-		frappe.db.commit()
+		# The test users must outlive the rollback that ends each test.
+		frappe.db.commit()  # nosemgrep
 
 	def tearDown(self):
 		frappe.set_user("Administrator")

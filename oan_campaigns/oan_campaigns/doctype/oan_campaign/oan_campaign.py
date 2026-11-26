@@ -83,7 +83,8 @@ class OANCampaign(Document):
 		"""One checked step of the life cycle. ``roles``: who may take it (any one of them)."""
 		if not set(roles) & set(frappe.get_roles()):
 			frappe.throw(
-				_("You need the role {0} to do this.").format(_(" or ").join(roles)), frappe.PermissionError
+				_("You need the role {0} to do this.").format(" {0} ".format(_("or")).join(roles)),
+				frappe.PermissionError,
 			)
 		self.reload()
 		if self.status not in allowed_from:
