@@ -121,8 +121,10 @@ frappe.ui.form.on("OAN Campaign", {
 	start_autosave(frm) {
 		clearInterval(frm._autosave_timer);
 		if (frm.is_new() || !EDITABLE.includes(frm.doc.status)) return;
+		// Stop once the user leaves this form (another route) or it is no longer editable.
+		const route = frappe.get_route_str();
 		frm._autosave_timer = setInterval(() => {
-			if (cur_frm !== frm || !EDITABLE.includes(frm.doc.status)) {
+			if (frappe.get_route_str() !== route || !EDITABLE.includes(frm.doc.status)) {
 				clearInterval(frm._autosave_timer);
 				return;
 			}
