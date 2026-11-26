@@ -120,7 +120,7 @@ class WavesTestBase(unittest.TestCase):
 			).insert(ignore_permissions=True)
 		return doc.name
 
-	def run(self, name, when=None):
+	def run_waves(self, name, when=None):
 		return waves.run_campaign(name, self.settings, when or at(10))
 
 	def woreda(self, name, code=W1):
@@ -147,7 +147,7 @@ class TestWaves(WavesTestBase):
 	def test_queue_call_text_language_and_source_reference(self):
 		FakePeople.rows = {W1: [farmer(1, language="en"), farmer(2, language="am"), farmer(3, language="om")]}
 		name = self.campaign()
-		self.assertEqual(self.run(name), "completed")
+		self.assertEqual(self.run_waves(name), "completed")
 		self.assertEqual(len(self.queued), 3)
 		rows = {r.person_reference: r for r in self.recipients(name)}
 		by_ref = {c["reference_name"]: c for c in self.queued}
@@ -173,7 +173,7 @@ class TestWaves(WavesTestBase):
 		FakePeople.rows = {W1: [farmer(4, language="en")]}
 		self.settings.bot_link = "https://bot.example.invalid/settings"
 		name = self.campaign(bot_link=None)
-		self.run(name)
+		self.run_waves(name)
 		self.assertEqual(self.queued[0]["text"], "Join the farmers bot: https://bot.example.invalid/settings")
 
 	def test_skip_no_phone_and_already_invited(self):
@@ -189,7 +189,7 @@ class TestWaves(WavesTestBase):
 				"state": "Queued",
 			}
 		).insert(ignore_permissions=True)
-		self.run(name)
+		self.run_waves(name)
 		states = {r.person_reference: r.state for r in self.recipients(name)}
 		self.assertEqual(
 			states,
@@ -203,10 +203,10 @@ class TestWaves(WavesTestBase):
 		FakePeople.rows = {W1: [farmer(n) for n in range(20, 25)]}
 		self.settings.batch_size = 2
 		name = self.campaign()
-		self.assertEqual(self.run(name), "queued")
+		self.assertEqual(self.run_waves(name), "queued")
 		self.assertEqual((self.woreda(name).cursor, self.woreda(name).state), ("2", "Sending"))
-		self.assertEqual(self.run(name), "queued")
-		self.assertEqual(self.run(name), "completed")
+		self.assertEqual(self.run_waves(name), "queued")
+		self.assertEqual(self.run_waves(name), "completed")
 		self.assertEqual([c[2] for c in FakePeople.calls], [None, "2", "4"])
 		self.assertEqual({c[3] for c in FakePeople.calls}, {2})
 		self.assertEqual(len(self.queued), 5)
@@ -216,13 +216,13 @@ class TestWaves(WavesTestBase):
 		FakePeople.rows = {W1: [farmer(30)], W2: [farmer(31)], W3: [farmer(32)]}
 		# W3 is first by the campaign's own order; W1 and W2 have none and go by code.
 		name = self.campaign(woredas=((W3, 1), W2, W1))
-		self.assertEqual(self.run(name), "queued")
-		self.assertEqual(self.run(name), "queued")
+		self.assertEqual(self.run_waves(name), "queued")
+		self.assertEqual(self.run_waves(name), "queued")
 		self.assertEqual(frappe.db.get_value("OAN Campaign", name, "status"), "Running")
-		self.assertEqual(self.run(name), "completed")
+		self.assertEqual(self.run_waves(name), "completed")
 		self.assertEqual([c[1] for c in FakePeople.calls], [W3, W1, W2])
 		self.assertEqual(frappe.db.get_value("OAN Campaign", name, "status"), "Completed")
-		self.assertEqual(self.run(name), "not_running")
+		self.assertEqual(self.run_waves(name), "not_running")
 
 	def test_staff_come_from_the_da_backend(self):
 		FakePeople.rows = {
@@ -232,7 +232,7 @@ class TestWaves(WavesTestBase):
 			]
 		}
 		name = self.campaign(audience="Staff")
-		self.run(name)
+		self.run_waves(name)
 		self.assertEqual(FakePeople.calls[0][0], "Staff")
 		self.assertEqual([r.person_reference for r in self.recipients(name)], ["DA:DA-0001", "DA:DA-0002"])
 		self.assertEqual(sorted(c["language"] for c in self.queued), ["am", "en"])
@@ -240,14 +240,14 @@ class TestWaves(WavesTestBase):
 	def test_daily_cap_counts_parts_and_resumes_without_duplicates(self):
 		FakePeople.rows = {W1: [farmer(n) for n in range(40, 45)]}
 		name = self.campaign(daily_cap=3)  # the campaign's own cap; each SMS is 1 part
-		self.assertEqual(self.run(name), "cap_reached")
+		self.assertEqual(self.run_waves(name), "cap_reached")
 		self.assertEqual(len(self.queued), 3)
 		w = self.woreda(name)
 		self.assertEqual((w.cursor, w.state, w.queued), (None, "Sending", 3))  # the page is read again later
-		self.assertEqual(self.run(name, at(11)), "cap_reached")  # same day: nothing more
+		self.assertEqual(self.run_waves(name, at(11)), "cap_reached")  # same day: nothing more
 		self.assertEqual(len(self.queued), 3)
 		frappe.db.set_value("OAN Campaign", name, "daily_cap", 10)
-		self.assertEqual(self.run(name, at(12)), "completed")
+		self.assertEqual(self.run_waves(name, at(12)), "completed")
 		self.assertEqual(len(self.queued), 5)
 		self.assertEqual(len({c["recipient"] for c in self.queued}), 5)  # no one twice
 		w = self.woreda(name)
@@ -257,30 +257,30 @@ class TestWaves(WavesTestBase):
 		FakePeople.rows = {W1: [farmer(n) for n in range(50, 54)]}
 		self.settings.daily_cap = 2
 		name = self.campaign()
-		self.assertEqual(self.run(name), "cap_reached")
+		self.assertEqual(self.run_waves(name), "cap_reached")
 		self.assertEqual(len(self.queued), 2)
 
 	def test_sending_hours(self):
 		FakePeople.rows = {W1: [farmer(60)]}
 		name = self.campaign()
-		self.assertEqual(self.run(name, at(7, 59)), "outside_hours")
-		self.assertEqual(self.run(name, at(20, 0)), "outside_hours")
+		self.assertEqual(self.run_waves(name, at(7, 59)), "outside_hours")
+		self.assertEqual(self.run_waves(name, at(20, 0)), "outside_hours")
 		self.assertEqual(FakePeople.calls, [])
 		own = self.campaign(sending_from="06:00:00", sending_to="07:30:00")
-		self.assertEqual(self.run(own, at(7, 0)), "completed")  # the campaign's own hours
-		self.assertEqual(self.run(name, at(8, 0)), "completed")
+		self.assertEqual(self.run_waves(own, at(7, 0)), "completed")  # the campaign's own hours
+		self.assertEqual(self.run_waves(name, at(8, 0)), "completed")
 
 	def test_pause_stops_new_queueing_only(self):
 		FakePeople.rows = {W1: [farmer(n) for n in range(70, 74)]}
 		self.settings.batch_size = 2
 		name = self.campaign()
-		self.run(name)
+		self.run_waves(name)
 		frappe.db.set_value("OAN Campaign", name, "status", "Paused")
-		self.assertEqual(self.run(name), "not_running")
+		self.assertEqual(self.run_waves(name), "not_running")
 		self.assertEqual(len(self.queued), 2)
 		self.assertEqual(frappe.db.count("Campaign Recipient", {"campaign": name, "state": "Queued"}), 2)
 		frappe.db.set_value("OAN Campaign", name, "status", "Running")
-		self.assertEqual(self.run(name), "completed")
+		self.assertEqual(self.run_waves(name), "completed")
 		self.assertEqual(len(self.queued), 4)
 
 	def test_approved_campaign_starts_at_its_start_time(self):
@@ -296,7 +296,7 @@ class TestWaves(WavesTestBase):
 		FakePeople.fail = UpstreamError("http_503")
 		name = self.campaign()
 		with mock.patch.object(frappe, "log_error") as log_error:
-			self.assertEqual(self.run(name), "upstream_error")
+			self.assertEqual(self.run_waves(name), "upstream_error")
 		self.assertEqual((self.queued, self.recipients(name)), ([], []))
 		self.assertEqual(self.woreda(name).state, "Waiting")
 		logged = frappe.as_json(log_error.call_args_list)
@@ -306,7 +306,7 @@ class TestWaves(WavesTestBase):
 
 	def test_a_campaign_without_woredas_is_never_completed(self):
 		name = self.campaign(woredas=())
-		self.assertEqual(self.run(name), "no_woredas")
+		self.assertEqual(self.run_waves(name), "no_woredas")
 		self.assertEqual(frappe.db.get_value("OAN Campaign", name, "status"), "Running")
 
 	def test_scheduler_interval(self):
@@ -404,10 +404,10 @@ class TestRegistrationEvent(WavesTestBase):
 		self.assertEqual(self.queued, [])
 		row = frappe.get_doc("Campaign Recipient", out["recipient"])
 		self.assertEqual((row.state, row.phone), ("Pending", "+251900000110"))  # kept until queued
-		self.assertEqual(self.run(self.always_on, at(23, 30)), "outside_hours")
+		self.assertEqual(self.run_waves(self.always_on, at(23, 30)), "outside_hours")
 		self.assertEqual(self.queued, [])
 		tomorrow = at(8, 0) + timedelta(days=1)
-		self.assertEqual(self.run(self.always_on, tomorrow), "queued")
+		self.assertEqual(self.run_waves(self.always_on, tomorrow), "queued")
 		self.assertEqual(len(self.queued), 1)
 		self.assertEqual(self.queued[0]["recipient"], "+251900000110")
 		self.assertEqual(
@@ -416,7 +416,7 @@ class TestRegistrationEvent(WavesTestBase):
 		row.reload()
 		self.assertEqual((row.state, row.phone, row.sms_parts), ("Queued", None, 1))  # phone cleared
 		self.assertEqual(row.queued_at, tomorrow)
-		self.assertEqual(self.run(self.always_on, tomorrow), "no_woredas")  # nothing left
+		self.assertEqual(self.run_waves(self.always_on, tomorrow), "no_woredas")  # nothing left
 		self.assertEqual(len(self.queued), 1)
 
 	def test_event_counts_toward_the_daily_cap(self):
@@ -426,7 +426,7 @@ class TestRegistrationEvent(WavesTestBase):
 		self.assertEqual(second["result"], "waiting")  # the cap of 1 part is used
 		self.assertEqual(len(self.queued), 1)
 		frappe.db.set_value("OAN Campaign", self.always_on, "daily_cap", 2)
-		self.assertEqual(self.run(self.always_on, at(11)), "queued")
+		self.assertEqual(self.run_waves(self.always_on, at(11)), "queued")
 		self.assertEqual(len(self.queued), 2)
 		self.assertIsNone(frappe.db.get_value("Campaign Recipient", second["recipient"], "phone"))
 
