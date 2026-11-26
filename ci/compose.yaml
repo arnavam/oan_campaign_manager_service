@@ -1,0 +1,27 @@
+# Throw-away Frappe bench for the app tests. No ports are published.
+# The database has an empty root password and lives only as long as the stack.
+services:
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci]
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+  redis:
+    image: redis:7-alpine
+  bench:
+    image: frappe/bench@sha256:19654704d2c68545fd541ff251c83a9017edea5e15885fa63b7d893156188c3f  # Frappe v16 bench, Python 3.14
+    command: [sleep, infinity]
+    volumes:
+      - ${APP_DIR:?}:/source/oan_campaigns:ro
+      - ${CONNECTOR_DIR:?}:/source/oan_messaging_connector:ro
+      - ./bench-setup.sh:/checks/bench-setup.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started

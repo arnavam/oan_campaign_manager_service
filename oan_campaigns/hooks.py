@@ -1,0 +1,11 @@
+app_name = "oan_campaigns"
+app_title = "OAN Campaigns"
+app_publisher = "OpenAgriNet"
+app_description = "Invitation and information campaigns over the OAN Messaging connector"
+app_email = "admin@openagrinet.org"
+app_license = "MIT"
+
+# Sending (outbox, retries, status polling) is done by the connector. This app builds the
+# campaign, the recipient list, the waves and the statistics. Sign-in is the shared Keycloak
+# sign-in of oan_auth_service, installed on the same site.
+required_apps = ["oan_messaging_connector"]
