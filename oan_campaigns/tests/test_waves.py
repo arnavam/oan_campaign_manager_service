@@ -322,6 +322,9 @@ class TestRegistrationEvent(WavesTestBase):
 	def setUp(self):
 		super().setUp()
 		self.always_on = self.campaign(woredas=())
+		clock = mock.patch.object(api, "now_datetime", return_value=at(10))  # inside the sending hours
+		clock.start()
+		self.addCleanup(clock.stop)
 		self.settings.event_token = TOKEN
 		self.settings.farmers_event_campaign = self.always_on
 		self.settings.save(ignore_permissions=True)
@@ -392,6 +395,48 @@ class TestRegistrationEvent(WavesTestBase):
 			self.queued[0]["source_reference"], f"campaign:{self.always_on}:woreda:none:{out['recipient']}"
 		)
 		self.assertEqual(self.queued[0]["language"], "am")
+
+	def test_event_at_night_waits_for_the_next_morning(self):
+		from datetime import timedelta
+
+		out = api.add_person(now=at(22, 0), **self.event(110))
+		self.assertEqual(out["result"], "waiting")
+		self.assertEqual(self.queued, [])
+		row = frappe.get_doc("Campaign Recipient", out["recipient"])
+		self.assertEqual((row.state, row.phone), ("Pending", "+251900000110"))  # kept until queued
+		self.assertEqual(self.run(self.always_on, at(23, 30)), "outside_hours")
+		self.assertEqual(self.queued, [])
+		tomorrow = at(8, 0) + timedelta(days=1)
+		self.assertEqual(self.run(self.always_on, tomorrow), "queued")
+		self.assertEqual(len(self.queued), 1)
+		self.assertEqual(self.queued[0]["recipient"], "+251900000110")
+		self.assertEqual(
+			self.queued[0]["source_reference"], f"campaign:{self.always_on}:woreda:{W1}:{row.name}"
+		)
+		row.reload()
+		self.assertEqual((row.state, row.phone, row.sms_parts), ("Queued", None, 1))  # phone cleared
+		self.assertEqual(row.queued_at, tomorrow)
+		self.assertEqual(self.run(self.always_on, tomorrow), "no_woredas")  # nothing left
+		self.assertEqual(len(self.queued), 1)
+
+	def test_event_counts_toward_the_daily_cap(self):
+		frappe.db.set_value("OAN Campaign", self.always_on, "daily_cap", 1)
+		self.assertEqual(self.post(self.event(111))["result"], "queued")
+		second = self.post(self.event(112))
+		self.assertEqual(second["result"], "waiting")  # the cap of 1 part is used
+		self.assertEqual(len(self.queued), 1)
+		frappe.db.set_value("OAN Campaign", self.always_on, "daily_cap", 2)
+		self.assertEqual(self.run(self.always_on, at(11)), "queued")
+		self.assertEqual(len(self.queued), 2)
+		self.assertIsNone(frappe.db.get_value("Campaign Recipient", second["recipient"], "phone"))
+
+	def test_held_phone_is_cleared_when_the_campaign_is_cancelled(self):
+		out = api.add_person(now=at(22, 0), **self.event(113))
+		frappe.db.set_value("OAN Campaign", self.always_on, "status", "Cancelled")
+		with mock.patch.object(waves, "run_campaign"):
+			waves.run_once(self.settings, at(10))
+		self.assertIsNone(frappe.db.get_value("Campaign Recipient", out["recipient"], "phone"))
+		self.assertEqual(self.queued, [])
 
 	def test_campaign_not_running_records_nothing(self):
 		frappe.db.set_value("OAN Campaign", self.always_on, "status", "Paused")

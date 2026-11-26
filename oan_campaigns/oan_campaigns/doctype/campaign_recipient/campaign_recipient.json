@@ -11,7 +11,9 @@
   "state",
   "oan_message",
   "sms_parts",
-  "event_id"
+  "event_id",
+  "queued_at",
+  "phone"
  ],
  "fields": [
   {
@@ -75,6 +77,22 @@
    "read_only": 1,
    "unique": 1,
    "description": "Set when a registration event added this person; a replay of the same event adds nobody"
+  },
+  {
+   "fieldname": "queued_at",
+   "fieldtype": "Datetime",
+   "label": "Queued At",
+   "read_only": 1,
+   "description": "When the SMS was queued; the daily cap counts by this time"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone (until queued)",
+   "read_only": 1,
+   "hidden": 1,
+   "permlevel": 1,
+   "description": "Only for a registration event that waits for the sending hours or the cap; cleared once the SMS is queued"
   }
  ],
  "index_web_pages_for_search": 0,

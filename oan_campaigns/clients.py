@@ -8,7 +8,8 @@
 Both answer the same ``Page`` of ``Person``: a reference, a phone (or None) and a
 language, so the scheduler treats the two audiences the same way. Phone numbers stay in
 memory: they are never logged and never stored by this app (the connector stores the
-recipient of each SMS and masks it after its retention period).
+recipient of each SMS and masks it after its retention period). The one exception is a
+registration event that waits for the sending hours (see api.py).
 """
 
 from __future__ import annotations

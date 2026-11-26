@@ -16,15 +16,20 @@ Settings ("Registration Event Token") in the ``X-OAN-Event-Token`` header and a 
     }
 
 The person is added to the audience's always-on invitation campaign named in the
-settings. Answers ``{"result": ...}``:
+settings. It waits for the campaign's sending hours and counts toward its daily cap.
+Answers ``{"result": ...}``:
 
 * ``queued``: the SMS is queued; ``no_phone``: recorded, nothing sent;
+* ``waiting``: outside the sending hours or at the campaign's daily cap. The row keeps
+  the phone until the scheduler queues the SMS in the next sending hours, then clears it;
   ``not_queued``: recorded, the connector did not queue it (it logged why);
 * ``duplicate``: this event id was handled before (nothing new is done);
 * ``already_invited``: the person is already in the campaign (nothing is recorded).
 
 A campaign that is not set or not Running answers 409 and records nothing, so the caller
-can send the event again later. The phone is never logged and never stored by this app.
+can send the event again later. The phone is never logged. It is kept on the Campaign
+Recipient row (a hidden field) only while the invitation waits, and cleared once the SMS is
+queued, or when the campaign is Cancelled or Completed.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ import re
 
 import frappe
 from frappe import _
+from frappe.utils import now_datetime
 
 from oan_campaigns import waves
 from oan_campaigns.clients import SETTINGS, Person, language_of
@@ -71,6 +77,7 @@ def registration_event():
 
 def add_person(
 	*,
+	now=None,
 	event_id: str,
 	audience: str,
 	person_reference: str,
@@ -97,15 +104,19 @@ def add_person(
 	if texts is None:
 		raise NotAccepted(_("Campaign {0} uses {{bot_link}} but no bot link is set.").format(campaign))
 	person = Person(reference=person_reference, phone=phone, language=language_of(language))
+	now = now or now_datetime()
+	text = texts[person.language]
+	# Outside the sending hours or at the cap the invitation waits; the scheduler queues it.
+	hold = not waves.may_queue_now(doc, settings, text["parts"], now)
 	try:
-		state = waves.invite(doc, person, woreda_code, texts[person.language], event_id=event_id)
+		state = waves.invite(doc, person, woreda_code, text, event_id=event_id, now=now, hold=hold)
 	except (frappe.UniqueValidationError, frappe.DuplicateEntryError):
 		# The same event arrived twice at once: the other request recorded it.
 		frappe.db.rollback()
 		done = frappe.db.get_value(waves.RECIPIENT, {"event_id": event_id}, ["name", "state"], as_dict=True)
 		return {"result": "duplicate", "recipient": done.name if done else None}
 	name = frappe.db.get_value(waves.RECIPIENT, {"event_id": event_id}, "name")
-	result = {"Queued": "queued", "No Phone": "no_phone"}.get(state, "not_queued")
+	result = {"Queued": "queued", "No Phone": "no_phone"}.get(state, "waiting" if hold else "not_queued")
 	return {"result": result, "recipient": name, "state": state}
 
 

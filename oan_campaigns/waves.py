@@ -16,8 +16,10 @@ A scheduler run (every ``scheduler_interval_minutes``, default 5) does, for each
    campaign is Completed when every woreda is Done.
 
 A run that stops at the cap leaves the page cursor where it was: the next run reads the
-same page again and skips the people it already invited. Phone numbers and message text
-are never logged and never stored by this app.
+same page again and skips the people it already invited. Registration events held
+outside the sending hours or at the cap are queued first, in arrival order. Phone numbers
+and message text are never logged; a held event's phone is the only one kept, and only
+until its SMS is queued.
 """
 
 from __future__ import annotations
@@ -72,6 +74,7 @@ def run_once(settings=None, now: datetime | None = None) -> dict[str, str]:
 		if not name.start_time or get_datetime(name.start_time) <= now:
 			frappe.get_doc("OAN Campaign", name.name).mark_running()
 			frappe.db.commit()  # nosemgrep -- a scheduler job commits its own work
+	clear_held_phones()
 	outcomes = {}
 	for name in frappe.get_all(
 		"OAN Campaign", filters={"status": "Running"}, pluck="name", order_by="creation"
@@ -104,9 +107,26 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 	if used >= cap:
 		return "cap_reached"
 
+	# Registration events held outside the sending hours or at the cap go first.
+	held = held_rows(name, cint(settings.batch_size) or 500)
+	if held:
+		texts = campaign_texts(doc, settings)
+		if texts is None:
+			frappe.log_error(
+				title=LOG_TITLE, message=f"{name}: the message uses {{bot_link}} but no bot link is set"
+			)
+			return "no_bot_link"
+		for row in held:
+			text = texts[row.language or clients.AMHARIC]
+			if used + text["parts"] > cap:
+				return "cap_reached"
+			if queue_row(doc, frappe.get_doc(RECIPIENT, row.name), text, now) == "Queued":
+				used += text["parts"]
+
 	woredas = frappe.get_all(WOREDA, filters={"campaign": name}, fields=["name", "woreda_code", "state"])
 	if not woredas:
-		return "no_woredas"  # nothing planned yet (an always-on event campaign has no woredas)
+		# Nothing planned (an always-on event campaign has no woredas): never completed.
+		return "queued" if held else "no_woredas"
 	woreda = next_woreda(name)
 	if woreda is None:
 		doc.mark_completed()
@@ -150,7 +170,7 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 			break
 		invited[person.reference] = woreda.woreda_code
 		counts["targeted"] += 1
-		state = invite(doc, person, woreda.woreda_code, text)
+		state = invite(doc, person, woreda.woreda_code, text, now=now)
 		if state == "Queued":
 			used += text["parts"]
 			counts["queued"] += 1
@@ -172,12 +192,21 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 	return "cap_reached" if stopped else "queued"
 
 
-def invite(doc, person: Person, woreda_code: str | None, text: dict, event_id: str | None = None) -> str:
+def invite(
+	doc,
+	person: Person,
+	woreda_code: str | None,
+	text: dict,
+	event_id: str | None = None,
+	now: datetime | None = None,
+	hold: bool = False,
+) -> str:
 	"""One Campaign Recipient row, and its SMS when the person has a phone. Returns its state.
 
 	The row is written first, so its name goes into the source reference and the
-	connector links the OAN Message back to it. Only the parts of a queued SMS count
-	against the cap.
+	connector links the OAN Message back to it. ``hold`` (a registration event outside
+	the sending hours or at the cap) keeps the row Pending with the phone on it; the
+	scheduler queues it later and clears the phone.
 	"""
 	phone = clean_mobile(person.phone)
 	row = frappe.get_doc(
@@ -189,25 +218,73 @@ def invite(doc, person: Person, woreda_code: str | None, text: dict, event_id: s
 			"language": person.language,
 			"state": "Pending" if phone else "No Phone",
 			"event_id": event_id,
+			"phone": phone if hold else None,
 		}
 	).insert(ignore_permissions=True)
-	if not phone:
+	if not phone or hold:
 		return row.state
+	return queue_row(doc, row, text, now, phone=phone)
+
+
+def queue_row(doc, row, text: dict, now: datetime | None, phone: str | None = None) -> str:
+	"""Queue the SMS of one Pending row. The phone comes from the caller, or from the row
+	(a held event), and is cleared from the row once the SMS is queued."""
+	phone = phone or row.phone
 	message = queue_sms(
 		recipient=phone,
 		text=text["text"],
 		purpose="broadcast",
-		source_reference=source_reference(doc.name, woreda_code, row.name),
+		source_reference=source_reference(doc.name, row.woreda_code, row.name),
 		reference_doctype=RECIPIENT,
 		reference_name=row.name,
 		event="campaign",
-		language=LANGUAGE_CODES[person.language],
+		language=LANGUAGE_CODES[row.language or clients.AMHARIC],
 		max_parts=cint(doc.max_parts) or 1,
 	)
 	if message:
-		row.db_set({"state": "Queued", "oan_message": message, "sms_parts": text["parts"]})
-	# None: the connector logged why (disabled, invalid, failed); the row stays Pending.
+		row.db_set(
+			{
+				"state": "Queued",
+				"oan_message": message,
+				"sms_parts": text["parts"],
+				"queued_at": now or now_datetime(),
+				"phone": None,
+			}
+		)
+	# None: the connector logged why (disabled, invalid, failed). The row stays Pending; a
+	# held row keeps its phone and is tried again on the next run.
 	return row.state
+
+
+def held_rows(campaign: str, limit: int) -> list:
+	"""Pending rows that still hold a phone (registration events not yet queued), oldest first."""
+	return frappe.get_all(
+		RECIPIENT,
+		filters={"campaign": campaign, "state": "Pending", "phone": ["is", "set"]},
+		fields=["name", "language"],
+		order_by="creation asc",
+		limit=limit,
+	)
+
+
+def clear_held_phones() -> None:
+	"""A campaign that will never queue again keeps no phone: Cancelled or Completed."""
+	for name in frappe.get_all(
+		"OAN Campaign", filters={"status": ["in", ["Cancelled", "Completed"]]}, pluck="name"
+	):
+		for row in frappe.get_all(
+			RECIPIENT, filters={"campaign": name, "phone": ["is", "set"]}, pluck="name"
+		):
+			frappe.db.set_value(RECIPIENT, row, "phone", None, update_modified=False)
+
+
+def may_queue_now(doc, settings, parts: int, now: datetime) -> bool:
+	"""Inside the sending hours and still under today's cap with ``parts`` more."""
+	zone = ZoneInfo(settings.time_zone or "Africa/Addis_Ababa")
+	local_now = to_zone(now, zone)
+	if not inside_hours(local_now.time(), *sending_hours(doc, settings)):
+		return False
+	return parts_used_today(doc.name, local_now, zone) + parts <= daily_cap(doc, settings)
 
 
 # ------------------------------------------------------------------ helpers
@@ -268,7 +345,7 @@ def parts_used_today(campaign: str, local_now: datetime, zone: ZoneInfo) -> int:
 	since = midnight.astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None)
 	used = frappe.db.sql(
 		"""select coalesce(sum(sms_parts), 0) from `tabCampaign Recipient`
-		where campaign = %s and ifnull(oan_message, '') != '' and creation >= %s""",
+		where campaign = %s and ifnull(oan_message, '') != '' and queued_at >= %s""",
 		(campaign, since),
 	)
 	return cint(used[0][0]) if used else 0

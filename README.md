@@ -73,7 +73,8 @@ logged.
    - otherwise a Campaign Recipient row, then `queue_sms(recipient, text, purpose="broadcast", source_reference="campaign:<campaign>:woreda:<code>:<recipient>", reference_doctype="Campaign Recipient", reference_name=<row>, event="campaign")`,
      with the campaign's `max_parts`. The text is English when the person's language is
      `en`, otherwise Amharic, with `{bot_link}` filled.
-5. Only queued SMS count against the cap, by their SMS parts (kept on the row). When the
+5. Only queued SMS count against the cap, by their SMS parts and the time they were queued
+   (both kept on the row). Held registration events are queued first. When the
    next SMS would pass the cap, the run stops. The page is read again next time and the
    people already invited are passed over.
 6. A woreda is Done when its last page is read. The campaign is Completed when every
@@ -103,12 +104,17 @@ Event Token in the `X-OAN-Event-Token` header and this body:
 ```
 
 `phone`, `language` and `woreda_code` are optional. The answer is `{"result": ...}`:
-`queued`, `no_phone`, `not_queued` (the connector did not queue it and logged why),
+`queued`, `waiting` (outside the sending hours or at the daily cap), `no_phone`,
+`not_queued` (the connector did not queue it and logged why),
 `duplicate` (this `event_id` was handled before) or `already_invited`. With no always-on
 campaign set, or one that is not Running, the answer is 409 and nothing is recorded, so
-the event can be sent again. A wrong or missing token is refused. The SMS is queued at
-once: the sending hours and the daily cap do not hold it back, but its parts count
-toward the campaign's day.
+the event can be sent again. A wrong or missing token is refused.
+
+An event invitation waits for the campaign's sending hours and counts toward its daily
+cap, like a wave. While it waits, the phone is kept on the Campaign Recipient row (a hidden
+field no role can read). The next scheduler run inside the sending hours queues it, before
+any woreda page, and clears the phone. A Cancelled or Completed campaign's held phones are
+cleared too.
 
 ## Design
 
