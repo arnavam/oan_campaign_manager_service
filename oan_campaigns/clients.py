@@ -14,12 +14,15 @@ registration event that waits for the sending hours (see api.py).
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 import frappe
 import requests
 
 SETTINGS = "OAN Campaigns Settings"
+# A token is refreshed this many seconds before it expires.
+TOKEN_SKEW_SECONDS = 30
 ENGLISH, AMHARIC = "English", "Amharic"
 
 
@@ -49,26 +52,91 @@ def language_of(code: str | None) -> str:
 	return ENGLISH if (code or "").strip().lower() == "en" else AMHARIC
 
 
+class TokenSource:
+	"""A Keycloak client-credentials token, fetched and refreshed by the app.
+
+	The token is kept in the Frappe cache until shortly before it expires, so one token
+	serves every run and worker. Neither the token nor the client secret is ever logged
+	or put in an error.
+	"""
+
+	def __init__(self, token_url: str, client_id: str, client_secret: str | None, timeout: float):
+		if not (token_url and client_id and client_secret):
+			raise UpstreamError("token_not_configured")
+		self.token_url, self.client_id, self.client_secret = token_url, client_id, client_secret
+		self.timeout = timeout
+
+	@property
+	def cache_key(self) -> str:
+		return f"oan_campaigns:token:{self.token_url}:{self.client_id}"
+
+	def token(self) -> str:
+		cached = frappe.cache.get_value(self.cache_key)
+		if cached and cached.get("expires_at", 0) - TOKEN_SKEW_SECONDS > time.time():
+			return cached["token"]
+		return self._fetch()
+
+	def drop(self) -> None:
+		frappe.cache.delete_value(self.cache_key)
+
+	def _fetch(self) -> str:
+		try:
+			response = requests.post(
+				self.token_url,
+				data={
+					"grant_type": "client_credentials",
+					"client_id": self.client_id,
+					"client_secret": self.client_secret,
+				},
+				timeout=self.timeout,
+			)
+		except requests.RequestException:
+			raise UpstreamError("token_unreachable") from None
+		if response.status_code != 200:
+			raise UpstreamError(f"token_http_{response.status_code}")
+		try:
+			body = response.json()
+		except ValueError:
+			raise UpstreamError("token_not_json") from None
+		token = body.get("access_token") if isinstance(body, dict) else None
+		if not isinstance(token, str) or not token:
+			raise UpstreamError("token_malformed")
+		try:
+			lifetime = int(body.get("expires_in") or 60)
+		except (TypeError, ValueError):
+			lifetime = 60
+		expires_at = time.time() + lifetime
+		frappe.cache.set_value(
+			self.cache_key,
+			{"token": token, "expires_at": expires_at},
+			expires_in_sec=max(1, lifetime - TOKEN_SKEW_SECONDS),
+		)
+		return token
+
+
 class _Client:
 	path = ""
 
-	def __init__(self, base_url: str, token: str | None, timeout: float):
+	def __init__(self, base_url: str, tokens: TokenSource, timeout: float):
 		if not base_url:
 			raise UpstreamError("not_configured")
 		self.base_url = base_url.rstrip("/")
-		self.token = token
+		self.tokens = tokens
 		self.timeout = timeout
 
 	def _get(self, params: dict) -> dict:
-		headers = {"Accept": "application/json"}
-		if self.token:
-			headers["Authorization"] = f"Bearer {self.token}"
-		try:
-			response = requests.get(
-				self.base_url + self.path, params=params, headers=headers, timeout=self.timeout
-			)
-		except requests.RequestException:
-			raise UpstreamError("unreachable") from None
+		for attempt in (1, 2):
+			headers = {"Accept": "application/json", "Authorization": f"Bearer {self.tokens.token()}"}
+			try:
+				response = requests.get(
+					self.base_url + self.path, params=params, headers=headers, timeout=self.timeout
+				)
+			except requests.RequestException:
+				raise UpstreamError("unreachable") from None
+			if response.status_code == 401 and attempt == 1:
+				self.tokens.drop()  # revoked or expired early: one fresh token, then give up
+				continue
+			break
 		if response.status_code != 200:
 			raise UpstreamError(f"http_{response.status_code}")
 		try:
@@ -129,15 +197,15 @@ def people_client(audience: str):
 	"""The client for a campaign's audience, from OAN Campaigns Settings."""
 	settings = frappe.get_cached_doc(SETTINGS)
 	timeout = float(settings.http_timeout_seconds or 20)
+	if audience not in ("Farmers", "Staff"):
+		# Participants come from the Participant Registry once its lookup is built.
+		raise UpstreamError("no_source_for_audience")
+	tokens = TokenSource(
+		settings.keycloak_token_url,
+		settings.keycloak_client_id,
+		settings.get_password("keycloak_client_secret", raise_exception=False),
+		timeout,
+	)
 	if audience == "Farmers":
-		return BeneficiaryClient(
-			settings.beneficiary_base_url,
-			settings.get_password("beneficiary_token", raise_exception=False),
-			timeout,
-		)
-	if audience == "Staff":
-		return StaffClient(
-			settings.da_base_url, settings.get_password("da_token", raise_exception=False), timeout
-		)
-	# Participants come from the Participant Registry once its lookup is built.
-	raise UpstreamError("no_source_for_audience")
+		return BeneficiaryClient(settings.beneficiary_base_url, tokens, timeout)
+	return StaffClient(settings.da_base_url, tokens, timeout)

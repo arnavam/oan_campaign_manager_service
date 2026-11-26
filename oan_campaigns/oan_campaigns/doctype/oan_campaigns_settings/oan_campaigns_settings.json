@@ -6,10 +6,12 @@
  "field_order": [
   "sec_beneficiary",
   "beneficiary_base_url",
-  "beneficiary_token",
   "sec_da",
   "da_base_url",
-  "da_token",
+  "sec_keycloak",
+  "keycloak_token_url",
+  "keycloak_client_id",
+  "keycloak_client_secret",
   "sec_bot",
   "bot_link",
   "sec_waves",
@@ -40,12 +42,6 @@
    "description": "Scheme and host, e.g. https://farmer-registry.example.invalid. The app calls GET /api/v1/farmers"
   },
   {
-   "fieldname": "beneficiary_token",
-   "fieldtype": "Password",
-   "label": "Beneficiary API Token",
-   "description": "Sent as Authorization: Bearer"
-  },
-  {
    "fieldname": "sec_da",
    "fieldtype": "Section Break",
    "label": "DA backend (staff)"
@@ -57,10 +53,26 @@
    "description": "The DA Services prefix, e.g. https://da.example.invalid/api/v1/da-services. The app calls GET /staff-by-area"
   },
   {
-   "fieldname": "da_token",
+   "fieldname": "sec_keycloak",
+   "fieldtype": "Section Break",
+   "label": "Service account (Keycloak)",
+   "description": "One client-credentials service account for the beneficiary API and the DA backend. The app fetches its token and refreshes it before it expires"
+  },
+  {
+   "fieldname": "keycloak_token_url",
+   "fieldtype": "Data",
+   "label": "Token URL",
+   "description": "e.g. https://keycloak.example.invalid/realms/oan/protocol/openid-connect/token"
+  },
+  {
+   "fieldname": "keycloak_client_id",
+   "fieldtype": "Data",
+   "label": "Client ID"
+  },
+  {
+   "fieldname": "keycloak_client_secret",
    "fieldtype": "Password",
-   "label": "DA Backend Token",
-   "description": "Sent as Authorization: Bearer"
+   "label": "Client Secret"
   },
   {
    "fieldname": "sec_bot",

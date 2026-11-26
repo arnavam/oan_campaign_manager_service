@@ -468,11 +468,38 @@ class _Response:
 		return self._body
 
 
+TOKEN_URL = "https://keycloak.example.invalid/realms/oan/protocol/openid-connect/token"
+SECRET = "client-secret-for-tests"
+
+
+class FakeTokenEndpoint:
+	"""Answers requests.post like Keycloak's token endpoint; counts the calls."""
+
+	def __init__(self, lifetime=300, status=200):
+		self.lifetime, self.status, self.calls = lifetime, status, []
+
+	def __call__(self, url, data=None, timeout=None):
+		self.calls.append((url, dict(data or {})))
+		if self.status != 200:
+			return _Response({"error": "unauthorized_client"}, self.status)
+		return _Response({"access_token": f"tok-{len(self.calls)}", "expires_in": self.lifetime})
+
+
 class TestClients(unittest.TestCase):
-	"""The two real clients: request parameters, paging and the Person they build."""
+	"""The two real clients and the Keycloak token: request parameters, paging, parsing,
+	token fetch, cache, refresh and errors. Nothing leaves the process."""
+
+	def setUp(self):
+		self.tokens = clients.TokenSource(TOKEN_URL, "oan-campaigns", SECRET, 5)
+		self.tokens.drop()
+		self.addCleanup(self.tokens.drop)
+		self.endpoint = FakeTokenEndpoint()
+		patcher = mock.patch.object(clients.requests, "post", side_effect=self.endpoint)
+		patcher.start()
+		self.addCleanup(patcher.stop)
 
 	def test_beneficiary_api_cursor_paging(self):
-		client = clients.BeneficiaryClient("https://farmer-registry.example.invalid", "t", 5)
+		client = clients.BeneficiaryClient("https://farmer-registry.example.invalid", self.tokens, 5)
 		body = {
 			"items": [
 				{"farmer_id": "FR-C-0001", "primary_phone": "+251900000501", "language_spoken": "en"},
@@ -489,7 +516,7 @@ class TestClients(unittest.TestCase):
 		first, second = (c.kwargs["params"] for c in get.call_args_list)
 		self.assertEqual(first, {"level": "woreda", "code": W1, "record_status": "ACTIVE", "page_size": 500})
 		self.assertEqual(second["cursor"], "abc")
-		self.assertEqual(get.call_args_list[0].kwargs["headers"]["Authorization"], "Bearer t")
+		self.assertEqual(get.call_args_list[0].kwargs["headers"]["Authorization"], "Bearer tok-1")
 		self.assertEqual(page.next_cursor, "abc")
 		self.assertEqual(
 			page.people,
@@ -497,7 +524,7 @@ class TestClients(unittest.TestCase):
 		)
 
 	def test_da_backend_r6_page_numbers(self):
-		client = clients.StaffClient("https://da.example.invalid/api/v1/da-services", None, 5)
+		client = clients.StaffClient("https://da.example.invalid/api/v1/da-services", self.tokens, 5)
 		body = {
 			"items": [
 				{"ref": "DA-C-0001", "register": "DA", "mobile": "+251900000601", "preferred_language": "am"}
@@ -518,14 +545,86 @@ class TestClients(unittest.TestCase):
 		self.assertEqual([c.kwargs["params"]["page"] for c in get.call_args_list], [1, 2])
 		self.assertEqual((page.next_cursor, end.next_cursor), ("2", None))
 		self.assertEqual(page.people, [Person("DA:DA-C-0001", "+251900000601", "Amharic")])
-		self.assertNotIn("Authorization", get.call_args_list[0].kwargs["headers"])
+
+	def test_token_is_fetched_once_and_cached(self):
+		self.assertEqual(self.tokens.token(), "tok-1")
+		self.assertEqual(self.tokens.token(), "tok-1")  # from the cache
+		self.assertEqual(len(self.endpoint.calls), 1)
+		url, form = self.endpoint.calls[0]
+		self.assertEqual(url, TOKEN_URL)
+		self.assertEqual(
+			form, {"grant_type": "client_credentials", "client_id": "oan-campaigns", "client_secret": SECRET}
+		)
+
+	def test_token_is_refreshed_before_it_expires(self):
+		self.endpoint.lifetime = 300
+		with mock.patch.object(clients.time, "time", return_value=1_000_000.0):
+			self.assertEqual(self.tokens.token(), "tok-1")
+		with mock.patch.object(clients.time, "time", return_value=1_000_000.0 + 260):
+			self.assertEqual(self.tokens.token(), "tok-1")  # 40 s left: still used
+		with mock.patch.object(clients.time, "time", return_value=1_000_000.0 + 275):
+			self.assertEqual(self.tokens.token(), "tok-2")  # 25 s left: refreshed
+		self.assertEqual(len(self.endpoint.calls), 2)
+
+	def test_a_401_gets_one_fresh_token(self):
+		client = clients.StaffClient("https://da.example.invalid/api/v1/da-services", self.tokens, 5)
+		ok = _Response({"items": [], "page": 1, "page_size": 2, "next_page": None})
+		with mock.patch.object(clients.requests, "get", side_effect=[_Response({}, 401), ok]) as get:
+			client.page(W1, None, 2)
+		self.assertEqual(
+			[c.kwargs["headers"]["Authorization"] for c in get.call_args_list],
+			["Bearer tok-1", "Bearer tok-2"],
+		)
+		with mock.patch.object(clients.requests, "get", return_value=_Response({}, 401)):
+			with self.assertRaises(UpstreamError) as caught:
+				client.page(W1, None, 2)
+		self.assertEqual(caught.exception.code, "http_401")  # a second 401 is not retried again
+
+	def test_token_errors_name_no_secret(self):
+		self.endpoint.status = 401
+		with self.assertRaises(UpstreamError) as caught:
+			self.tokens.token()
+		self.assertEqual(caught.exception.code, "token_http_401")
+		self.assertNotIn(SECRET, str(caught.exception))
+		for missing in (
+			(None, "oan-campaigns", SECRET),
+			(TOKEN_URL, "", SECRET),
+			(TOKEN_URL, "oan-campaigns", None),
+		):
+			with self.assertRaises(UpstreamError) as caught:
+				clients.TokenSource(*missing, 5)
+			self.assertEqual(caught.exception.code, "token_not_configured")
+
+	def test_people_client_uses_the_settings_service_account(self):
+		settings = frappe.get_single(clients.SETTINGS)
+		settings.update(
+			{
+				"beneficiary_base_url": "https://farmer-registry.example.invalid",
+				"da_base_url": "https://da.example.invalid/api/v1/da-services",
+				"keycloak_token_url": TOKEN_URL,
+				"keycloak_client_id": "oan-campaigns",
+				"keycloak_client_secret": SECRET,
+			}
+		)
+		settings.save(ignore_permissions=True)
+		self.addCleanup(frappe.clear_cache, doctype=clients.SETTINGS)  # runs after the rollback
+		self.addCleanup(frappe.db.rollback)
+		farmers = clients.people_client("Farmers")
+		self.assertIsInstance(farmers, clients.BeneficiaryClient)
+		self.assertEqual(
+			(farmers.tokens.token_url, farmers.tokens.client_id, farmers.tokens.client_secret),
+			(TOKEN_URL, "oan-campaigns", SECRET),
+		)
+		self.assertIsInstance(clients.people_client("Staff"), clients.StaffClient)
+		with self.assertRaises(UpstreamError):
+			clients.people_client("Participants")
 
 	def test_upstream_errors(self):
-		client = clients.StaffClient("https://da.example.invalid/api/v1/da-services", None, 5)
+		client = clients.StaffClient("https://da.example.invalid/api/v1/da-services", self.tokens, 5)
 		for response, code in ((_Response({}, 503), "http_503"), (_Response({"items": "x"}), "malformed")):
 			with mock.patch.object(clients.requests, "get", return_value=response):
 				with self.assertRaises(UpstreamError) as caught:
 					client.page(W1, None, 2)
 			self.assertEqual(caught.exception.code, code)
 		with self.assertRaises(UpstreamError):
-			clients.StaffClient("", None, 5)
+			clients.StaffClient("", self.tokens, 5)

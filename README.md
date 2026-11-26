@@ -44,8 +44,8 @@ the MIT License, the same as the connector (see `LICENSE`).
 
 | Setting                                             | Default            | Meaning                                                                                                                                                                  |
 | --------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Beneficiary API URL, Token                          | none               | Farmers: `GET /api/v1/farmers?level=woreda&code=`, cursor paging, `primary_phone`                                                                                        |
-| DA Backend URL, Token                               | none               | Staff: R6 `GET /staff-by-area` of the DA backend (contract 0.3.0), page numbers. The URL is the DA Services prefix, e.g. `https://da.example.invalid/api/v1/da-services` |
+| Beneficiary API URL                                 | none               | Farmers: `GET /api/v1/farmers?level=woreda&code=`, cursor paging, `primary_phone`                                                                                        |
+| DA Backend URL                                      | none               | Staff: R6 `GET /staff-by-area` of the DA backend (contract 0.3.0), page numbers. The URL is the DA Services prefix, e.g. `https://da.example.invalid/api/v1/da-services` |
 | Bot Link                                            | none               | Fills `{bot_link}` when the campaign has no bot link of its own                                                                                                          |
 | Daily Cap per Campaign                              | 20,000 SMS parts   | A campaign may set its own **Daily Cap**                                                                                                                                 |
 | Sending From, Sending To                            | 08:00, 20:00       | A campaign may set its own hours (both ends)                                                                                                                             |
@@ -56,8 +56,11 @@ the MIT License, the same as the connector (see `LICENSE`).
 | Registration Event Token                            | none               | See "Registration events". Empty: every event is refused                                                                                                                 |
 | Always-on Campaign for Farmers, Staff, Participants | none               | Where a registration event adds the person                                                                                                                               |
 
-Tokens are sent as `Authorization: Bearer`. They are stored as Password fields and never
-logged.
+**Service account.** Both people sources take one Keycloak service account (client
+credentials): **Token URL**, **Client ID** and **Client Secret** (a Password field). The app
+fetches the token, keeps it in the Frappe cache, and fetches a new one 30 seconds before it
+expires, or once when an upstream answers 401. The token is sent as `Authorization: Bearer`.
+Neither the token nor the secret is ever logged.
 
 **Each run**, for each campaign:
 
