@@ -1,0 +1,96 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app-tests:
+    name: Frappe app tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-throwaway
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Check the connector access secret is set
+        env:
+          CONNECTOR_READ_TOKEN: ${{ secrets.CONNECTOR_READ_TOKEN }}
+        run: |
+          if [ -z "$CONNECTOR_READ_TOKEN" ]; then
+            echo "::error::Secret CONNECTOR_READ_TOKEN is missing. Add a fine-grained token with read-only Contents access to dineshriyer/oan_messaging_connector under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Check out this app
+        uses: actions/checkout@v4
+        with:
+          path: apps-src/oan_campaigns
+
+      - name: Check out the connector
+        uses: actions/checkout@v4
+        with:
+          repository: dineshriyer/oan_messaging_connector
+          ref: develop
+          token: ${{ secrets.CONNECTOR_READ_TOKEN }}
+          path: apps-src/oan_messaging_connector
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set MariaDB character set
+        run: |
+          mysql --host 127.0.0.1 --port 3306 -u root -pci-only-throwaway -e "SET GLOBAL character_set_server = 'utf8mb4'; SET GLOBAL collation_server = 'utf8mb4_unicode_ci';"
+
+      - name: Install bench
+        run: pip install frappe-bench
+
+      - name: Create the bench
+        run: |
+          bench init --frappe-branch v16.56.0 --skip-redis-config-generation --skip-assets --python "$(which python)" frappe-bench
+          cd frappe-bench
+          bench set-config -g db_host 127.0.0.1
+          bench set-config -g redis_cache redis://127.0.0.1:6379/0
+          bench set-config -g redis_queue redis://127.0.0.1:6379/1
+          bench set-config -g redis_socketio redis://127.0.0.1:6379/2
+          bench get-app "$GITHUB_WORKSPACE/apps-src/oan_messaging_connector"
+          bench get-app "$GITHUB_WORKSPACE/apps-src/oan_campaigns"
+
+      - name: Create the test site
+        working-directory: frappe-bench
+        run: |
+          admin_password="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          bench new-site test.example.invalid --db-root-password ci-only-throwaway --admin-password "$admin_password" --mariadb-user-host-login-scope=%
+          unset admin_password
+          bench --site test.example.invalid install-app oan_messaging_connector oan_campaigns
+          bench --site test.example.invalid set-config allow_tests true
+
+      - name: Run the app tests
+        working-directory: frappe-bench
+        run: bench --site test.example.invalid run-tests --app oan_campaigns

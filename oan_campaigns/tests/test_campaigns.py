@@ -23,7 +23,7 @@ USERS = {
 
 EN = "Join the farmers bot: {bot_link}"
 AM = "ወደ ቦቱ ይግቡ: {bot_link}"  # Amharic sample
-LONG_AM = "ሰላም " * 30  # 150 Unicode characters: 3 parts
+LONG_AM = "ሰላም " * 38  # 152 Unicode characters: 3 parts (2 parts hold 134)
 
 
 def make_user(email, role):

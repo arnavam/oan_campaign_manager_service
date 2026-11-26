@@ -108,9 +108,18 @@ class OANCampaign(Document):
 			frappe.throw(_("A campaign that is {0} cannot be moved to {1}.").format(_(self.status), _(to)))
 		self.status = to
 		self.update(values)
-		self.flags.allow_transition = True
-		self.save(ignore_permissions=True)
+		self._save_transition()
 		return self.status
+
+	def _save_transition(self):
+		"""Save one life cycle step. The flag that lets it past the edit rules lives only for
+		this save: reload() keeps flags, so a later ordinary save of the same object must
+		meet every rule again."""
+		self.flags.allow_transition = True
+		try:
+			self.save(ignore_permissions=True)
+		finally:
+			self.flags.allow_transition = False
 
 	@frappe.whitelist()
 	def submit_for_approval(self):
@@ -182,17 +191,15 @@ class OANCampaign(Document):
 
 	# Used by the scheduler in a later change; the roles above do not apply to it.
 	def mark_running(self):
-		self.flags.allow_transition = True
 		self.reload()
 		if self.status != "Approved":
 			frappe.throw(_("Only an Approved campaign can start."))
 		self.status = "Running"
-		self.save(ignore_permissions=True)
+		self._save_transition()
 
 	def mark_completed(self):
-		self.flags.allow_transition = True
 		self.reload()
 		if self.status != "Running":
 			frappe.throw(_("Only a Running campaign can complete."))
 		self.status = "Completed"
-		self.save(ignore_permissions=True)
+		self._save_transition()
