@@ -70,6 +70,10 @@ on a site that does not have it.
 
 ## Tests
 
+GitHub Actions also runs these tests on every pull request (`.github/workflows/tests.yml`). It
+needs the repository secret `CONNECTOR_READ_TOKEN`: a fine-grained token with read-only access to
+the `dineshriyer/oan_messaging_connector` repository.
+
 The tests run on a throw-away Frappe bench in Docker (Frappe v16.56.0, Python 3.14,
 MariaDB 11.8, Redis) with the connector installed. No ports are published and the stack
 is removed when the run ends. It builds a bench from scratch, so it takes several minutes.
