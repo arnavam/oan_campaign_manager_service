@@ -13,7 +13,7 @@ woreda.
 - Sign-in is the shared Keycloak sign-in of `oan_auth_service`.
 
 Status: **not released**. The app has the records, roles, approval flow and the message
-editor with drafts (see "What is built"). Waves, sending and statistics come in later changes. Licensed under
+editor with drafts, and the waves that queue SMS through the connector (see "What is built"). Statistics come in a later change. Licensed under
 the MIT License, the same as the connector (see `LICENSE`).
 
 ## What is built
@@ -35,6 +35,82 @@ the MIT License, the same as the connector (see `LICENSE`).
   never-submitted draft, Duplicate.
 - **Templates**: name, language, text; a Campaign Approver approves a template once before
   it can be picked. Changing the text of an approved template needs a new approval.
+- **Waves and registration events**: OAN Campaigns Settings, the wave scheduler, queueing
+  through the connector and the registration event endpoint (the next two sections).
+
+## Waves and queueing
+
+**Settings** (`OAN Campaigns Settings`, System Manager):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Beneficiary API URL, Token | none | Farmers: `GET /api/v1/farmers?level=woreda&code=`, cursor paging, `primary_phone` |
+| DA Backend URL, Token | none | Staff: R6 `GET /staff-by-area` of the DA backend (contract 0.3.0), page numbers. The URL is the DA Services prefix, e.g. `https://da.example.invalid/api/v1/da-services` |
+| Bot Link | none | Fills `{bot_link}` when the campaign has no bot link of its own |
+| Daily Cap per Campaign | 20,000 SMS parts | A campaign may set its own **Daily Cap** |
+| Sending From, Sending To | 08:00, 20:00 | A campaign may set its own hours (both ends) |
+| Time Zone | Africa/Addis_Ababa | The sending hours and the day of the cap |
+| Batch per Run | 500 | People read per campaign per run: one page of one woreda (1 to 500, R6's page limit) |
+| Scheduler Interval | 5 minutes | The job runs every minute and acts once per interval |
+| Upstream Timeout | 20 seconds | For both people sources |
+| Registration Event Token | none | See "Registration events". Empty: every event is refused |
+| Always-on Campaign for Farmers, Staff, Participants | none | Where a registration event adds the person |
+
+Tokens are sent as `Authorization: Bearer`. They are stored as Password fields and never
+logged.
+
+**Each run**, for each campaign:
+
+1. An Approved campaign starts (Running) at its start time, or at once without one.
+2. A campaign is skipped when it is not Running, outside its sending hours, or at today's
+   cap. **Pause stops new queueing only**: SMS already queued still go.
+3. It takes the next woreda that is not Done, in the campaign's own order (`Wave Order` on
+   Campaign Woreda), then by woreda code. It reads one page of that woreda's people:
+   farmers from the beneficiary API, staff from the DA backend.
+4. For each person:
+   - already invited in this campaign: skipped;
+   - no phone, or not a mobile number: a Campaign Recipient row in state No Phone;
+   - otherwise a Campaign Recipient row, then `queue_sms(recipient, text, purpose="broadcast",
+     source_reference="campaign:<campaign>:woreda:<code>:<recipient>",
+     reference_doctype="Campaign Recipient", reference_name=<row>, event="campaign")`,
+     with the campaign's `max_parts`. The text is English when the person's language is
+     `en`, otherwise Amharic, with `{bot_link}` filled.
+5. Only queued SMS count against the cap, by their SMS parts (kept on the row). When the
+   next SMS would pass the cap, the run stops. The page is read again next time and the
+   people already invited are passed over.
+6. A woreda is Done when its last page is read. The campaign is Completed when every
+   woreda is Done. A campaign with no woredas is never completed (the always-on event
+   campaigns have none).
+
+Counts on each Campaign Woreda: targeted, no phone, skipped (invited elsewhere), queued.
+Phone numbers and message text are never logged and never stored by this app; the
+connector stores each SMS and clears it after its retention period.
+
+## Registration events
+
+`POST /api/method/oan_campaigns.api.registration_event` adds one newly registered person
+to the always-on invitation campaign of their audience. How a registry's change reaches
+the app is not decided yet, so the endpoint is generic. The caller sends the Registration
+Event Token in the `X-OAN-Event-Token` header and this body:
+
+```json
+{
+  "event_id": "farmer-registry:approved:FR-0001",
+  "audience": "Farmers",
+  "person_reference": "FR-0001",
+  "phone": "+251900000101",
+  "language": "en",
+  "woreda_code": "ET040801"
+}
+```
+
+`phone`, `language` and `woreda_code` are optional. The answer is `{"result": ...}`:
+`queued`, `no_phone`, `not_queued` (the connector did not queue it and logged why),
+`duplicate` (this `event_id` was handled before) or `already_invited`. With no always-on
+campaign set, or one that is not Running, the answer is 409 and nothing is recorded, so
+the event can be sent again. A wrong or missing token is refused. The SMS is queued at
+once: the sending hours and the daily cap do not hold it back, but its parts count
+toward the campaign's day.
 
 ## Design
 

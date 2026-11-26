@@ -1,0 +1,193 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sec_beneficiary",
+  "beneficiary_base_url",
+  "beneficiary_token",
+  "sec_da",
+  "da_base_url",
+  "da_token",
+  "sec_bot",
+  "bot_link",
+  "sec_waves",
+  "daily_cap",
+  "sending_from",
+  "sending_to",
+  "time_zone",
+  "col_waves",
+  "batch_size",
+  "scheduler_interval_minutes",
+  "http_timeout_seconds",
+  "sec_events",
+  "event_token",
+  "farmers_event_campaign",
+  "staff_event_campaign",
+  "participants_event_campaign"
+ ],
+ "fields": [
+  {
+   "fieldname": "sec_beneficiary",
+   "fieldtype": "Section Break",
+   "label": "Beneficiary API (farmers)"
+  },
+  {
+   "fieldname": "beneficiary_base_url",
+   "fieldtype": "Data",
+   "label": "Beneficiary API URL",
+   "description": "Scheme and host, e.g. https://farmer-registry.example.invalid. The app calls GET /api/v1/farmers"
+  },
+  {
+   "fieldname": "beneficiary_token",
+   "fieldtype": "Password",
+   "label": "Beneficiary API Token",
+   "description": "Sent as Authorization: Bearer"
+  },
+  {
+   "fieldname": "sec_da",
+   "fieldtype": "Section Break",
+   "label": "DA backend (staff)"
+  },
+  {
+   "fieldname": "da_base_url",
+   "fieldtype": "Data",
+   "label": "DA Backend URL",
+   "description": "The DA Services prefix, e.g. https://da.example.invalid/api/v1/da-services. The app calls GET /staff-by-area"
+  },
+  {
+   "fieldname": "da_token",
+   "fieldtype": "Password",
+   "label": "DA Backend Token",
+   "description": "Sent as Authorization: Bearer"
+  },
+  {
+   "fieldname": "sec_bot",
+   "fieldtype": "Section Break",
+   "label": "Bot"
+  },
+  {
+   "fieldname": "bot_link",
+   "fieldtype": "Data",
+   "label": "Bot Link",
+   "description": "Fills {bot_link} when the campaign has no bot link of its own"
+  },
+  {
+   "fieldname": "sec_waves",
+   "fieldtype": "Section Break",
+   "label": "Waves"
+  },
+  {
+   "fieldname": "daily_cap",
+   "fieldtype": "Int",
+   "label": "Daily Cap per Campaign (SMS parts)",
+   "default": "20000",
+   "reqd": 1,
+   "description": "A campaign may set its own cap"
+  },
+  {
+   "fieldname": "sending_from",
+   "fieldtype": "Time",
+   "label": "Sending From",
+   "default": "08:00:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sending_to",
+   "fieldtype": "Time",
+   "label": "Sending To",
+   "default": "20:00:00",
+   "reqd": 1,
+   "description": "A campaign may set its own hours"
+  },
+  {
+   "fieldname": "time_zone",
+   "fieldtype": "Data",
+   "label": "Time Zone of the Sending Hours",
+   "default": "Africa/Addis_Ababa",
+   "reqd": 1,
+   "description": "Also the day boundary of the daily cap"
+  },
+  {
+   "fieldname": "col_waves",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "batch_size",
+   "fieldtype": "Int",
+   "label": "Batch per Run",
+   "default": "500",
+   "reqd": 1,
+   "description": "People read per campaign per run: one page of one woreda (1 to 500)"
+  },
+  {
+   "fieldname": "scheduler_interval_minutes",
+   "fieldtype": "Int",
+   "label": "Scheduler Interval (minutes)",
+   "default": "5",
+   "reqd": 1
+  },
+  {
+   "fieldname": "http_timeout_seconds",
+   "fieldtype": "Int",
+   "label": "Upstream Timeout (seconds)",
+   "default": "20",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sec_events",
+   "fieldtype": "Section Break",
+   "label": "Registration events"
+  },
+  {
+   "fieldname": "event_token",
+   "fieldtype": "Password",
+   "label": "Registration Event Token",
+   "description": "Callers of oan_campaigns.api.registration_event send it as Authorization: Bearer. Empty: every event is refused"
+  },
+  {
+   "fieldname": "farmers_event_campaign",
+   "fieldtype": "Link",
+   "label": "Always-on Campaign for Farmers",
+   "options": "OAN Campaign"
+  },
+  {
+   "fieldname": "staff_event_campaign",
+   "fieldtype": "Link",
+   "label": "Always-on Campaign for Staff",
+   "options": "OAN Campaign"
+  },
+  {
+   "fieldname": "participants_event_campaign",
+   "fieldtype": "Link",
+   "label": "Always-on Campaign for Participants",
+   "options": "OAN Campaign"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-26 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OAN Campaigns",
+ "name": "OAN Campaigns Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

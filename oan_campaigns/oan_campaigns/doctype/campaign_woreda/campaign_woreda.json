@@ -16,7 +16,8 @@
   "delivered",
   "failed",
   "expired",
-  "linked"
+  "linked",
+  "cursor"
  ],
  "fields": [
   {
@@ -101,11 +102,18 @@
    "fieldtype": "Int",
    "label": "Linked",
    "default": "0"
+  },
+  {
+   "fieldname": "cursor",
+   "fieldtype": "Data",
+   "label": "Next Page",
+   "read_only": 1,
+   "description": "Where the next scheduler run reads this woreda's people from; empty before the first page"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-11-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "Campaign Woreda",

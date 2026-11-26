@@ -9,7 +9,9 @@
   "person_reference",
   "language",
   "state",
-  "oan_message"
+  "oan_message",
+  "sms_parts",
+  "event_id"
  ],
  "fields": [
   {
@@ -33,7 +35,8 @@
    "fieldtype": "Data",
    "label": "Person Reference",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "search_index": 1
   },
   {
    "fieldname": "language",
@@ -56,11 +59,27 @@
    "fieldtype": "Link",
    "label": "OAN Message",
    "options": "OAN Message"
+  },
+  {
+   "fieldname": "sms_parts",
+   "fieldtype": "Int",
+   "label": "SMS Parts",
+   "read_only": 1,
+   "default": "0",
+   "description": "Parts charged for this SMS; counted against the campaign's daily cap"
+  },
+  {
+   "fieldname": "event_id",
+   "fieldtype": "Data",
+   "label": "Registration Event ID",
+   "read_only": 1,
+   "unique": 1,
+   "description": "Set when a registration event added this person; a replay of the same event adds nobody"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-11-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "Campaign Recipient",
