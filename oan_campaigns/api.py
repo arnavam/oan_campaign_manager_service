@@ -60,7 +60,9 @@ class NotAccepted(frappe.ValidationError):
 	http_status_code = 409
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+# Guest on purpose: the caller is a registry service, not a user. _check_token refuses every
+# request without the Registration Event Token, before anything is read or written.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 def registration_event():
 	_check_token()
 	event = _read_event()

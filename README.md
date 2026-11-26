@@ -42,19 +42,19 @@ the MIT License, the same as the connector (see `LICENSE`).
 
 **Settings** (`OAN Campaigns Settings`, System Manager):
 
-| Setting | Default | Meaning |
-|---|---|---|
-| Beneficiary API URL, Token | none | Farmers: `GET /api/v1/farmers?level=woreda&code=`, cursor paging, `primary_phone` |
-| DA Backend URL, Token | none | Staff: R6 `GET /staff-by-area` of the DA backend (contract 0.3.0), page numbers. The URL is the DA Services prefix, e.g. `https://da.example.invalid/api/v1/da-services` |
-| Bot Link | none | Fills `{bot_link}` when the campaign has no bot link of its own |
-| Daily Cap per Campaign | 20,000 SMS parts | A campaign may set its own **Daily Cap** |
-| Sending From, Sending To | 08:00, 20:00 | A campaign may set its own hours (both ends) |
-| Time Zone | Africa/Addis_Ababa | The sending hours and the day of the cap |
-| Batch per Run | 500 | People read per campaign per run: one page of one woreda (1 to 500, R6's page limit) |
-| Scheduler Interval | 5 minutes | The job runs every minute and acts once per interval |
-| Upstream Timeout | 20 seconds | For both people sources |
-| Registration Event Token | none | See "Registration events". Empty: every event is refused |
-| Always-on Campaign for Farmers, Staff, Participants | none | Where a registration event adds the person |
+| Setting                                             | Default            | Meaning                                                                                                                                                                  |
+| --------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Beneficiary API URL, Token                          | none               | Farmers: `GET /api/v1/farmers?level=woreda&code=`, cursor paging, `primary_phone`                                                                                        |
+| DA Backend URL, Token                               | none               | Staff: R6 `GET /staff-by-area` of the DA backend (contract 0.3.0), page numbers. The URL is the DA Services prefix, e.g. `https://da.example.invalid/api/v1/da-services` |
+| Bot Link                                            | none               | Fills `{bot_link}` when the campaign has no bot link of its own                                                                                                          |
+| Daily Cap per Campaign                              | 20,000 SMS parts   | A campaign may set its own **Daily Cap**                                                                                                                                 |
+| Sending From, Sending To                            | 08:00, 20:00       | A campaign may set its own hours (both ends)                                                                                                                             |
+| Time Zone                                           | Africa/Addis_Ababa | The sending hours and the day of the cap                                                                                                                                 |
+| Batch per Run                                       | 500                | People read per campaign per run: one page of one woreda (1 to 500, R6's page limit)                                                                                     |
+| Scheduler Interval                                  | 5 minutes          | The job runs every minute and acts once per interval                                                                                                                     |
+| Upstream Timeout                                    | 20 seconds         | For both people sources                                                                                                                                                  |
+| Registration Event Token                            | none               | See "Registration events". Empty: every event is refused                                                                                                                 |
+| Always-on Campaign for Farmers, Staff, Participants | none               | Where a registration event adds the person                                                                                                                               |
 
 Tokens are sent as `Authorization: Bearer`. They are stored as Password fields and never
 logged.
@@ -70,9 +70,7 @@ logged.
 4. For each person:
    - already invited in this campaign: skipped;
    - no phone, or not a mobile number: a Campaign Recipient row in state No Phone;
-   - otherwise a Campaign Recipient row, then `queue_sms(recipient, text, purpose="broadcast",
-     source_reference="campaign:<campaign>:woreda:<code>:<recipient>",
-     reference_doctype="Campaign Recipient", reference_name=<row>, event="campaign")`,
+   - otherwise a Campaign Recipient row, then `queue_sms(recipient, text, purpose="broadcast", source_reference="campaign:<campaign>:woreda:<code>:<recipient>", reference_doctype="Campaign Recipient", reference_name=<row>, event="campaign")`,
      with the campaign's `max_parts`. The text is English when the person's language is
      `en`, otherwise Amharic, with `{bot_link}` filled.
 5. Only queued SMS count against the cap, by their SMS parts (kept on the row). When the
