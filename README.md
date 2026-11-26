@@ -46,6 +46,7 @@ the MIT License, the same as the connector (see `LICENSE`).
 | --------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Beneficiary API URL                                 | none               | Farmers: `GET /api/v1/farmers?level=woreda&code=`, cursor paging, `primary_phone`                                                                                        |
 | DA Backend URL                                      | none               | Staff: R6 `GET /staff-by-area` of the DA backend (contract 0.3.0), page numbers. The URL is the DA Services prefix, e.g. `https://da.example.invalid/api/v1/da-services` |
+| Master Data URL, Route, Token, Area Code Format     | none               | See "Areas and the wave plan"                                                                                                                                            |
 | Bot Link                                            | none               | Fills `{bot_link}` when the campaign has no bot link of its own                                                                                                          |
 | Daily Cap per Campaign                              | 20,000 SMS parts   | A campaign may set its own **Daily Cap**                                                                                                                                 |
 | Sending From, Sending To                            | 08:00, 20:00       | A campaign may set its own hours (both ends)                                                                                                                             |
@@ -87,6 +88,43 @@ Neither the token nor the secret is ever logged.
 Counts on each Campaign Woreda: targeted, no phone, skipped (invited elsewhere), queued.
 Phone numbers and message text are never logged and never stored by this app; the
 connector stores each SMS and clears it after its retention period.
+
+## Areas and the wave plan
+
+**The area tree.** `OAN Area` holds Region > Zone > Woreda, synced from Master Data every
+week and when a Campaign Manager presses **Sync areas now** on a campaign. The sync only
+reads Master Data. The campaign form shows when it last ran.
+
+- **Master Data Route** in Settings picks the source:
+  - **Public catalogue** (default): `GET /public/geography/units?level=&include_retired=true`,
+    paged. The install must publish its geography; no token is needed.
+  - **Geo API**: `POST /geo/get_all_geo_levels`, then `POST /geo/get_geo_level_values`,
+    with the OpenG2P request envelope, a bearer token and a CSRF value. The token is the
+    **Master Data Token**, or the service account's when that is empty.
+- Codes are kept as bare P-codes (`ET040801`). **Area Code Format** says whether this
+  environment writes them as level-prefixed unit ids (`woreda-ET040801`); the beneficiary
+  API then gets that form.
+- An area that Master Data no longer lists, or lists as retired, is marked inactive. It is
+  never deleted. A sync where a whole level comes back empty changes nothing.
+
+**Picking areas.** A campaign picks **Zones** and **Woredas**. The **Region Filter** only
+narrows the lists: the zones to that region, and the woredas to the chosen zones (or to
+the region). A zone means all its active woredas; a woreda covers all its kebeles. A
+woreda reached both through its zone and directly is counted once.
+
+**The plan.** On save, the picks become `Campaign Woreda` rows: woreda, zone, region,
+state and estimated people. The default order is region, zone, woreda code. A Campaign
+Manager can reorder the plan (`set_woreda_order`) while the campaign is a Draft or
+Rejected; after that, new woredas from a changed pick go at the end. Changing the picks of
+an Approved campaign returns it to Draft. **Estimated people** is counted in the
+background by reading the woreda's pages, because the people sources have no count route.
+
+**Woredas added by the sync.** When the sync adds a woreda to a zone that a Running or
+Paused campaign picked whole, it joins that campaign's plan at the end, and the
+campaign's timeline notes it ("added by sync"). A Draft takes it on its next save.
+
+The old free-text `areas` field is gone. A patch keeps its text in the read-only
+**Old Area Text** field.
 
 ## Registration events
 

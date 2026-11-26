@@ -150,9 +150,11 @@ class _Client:
 
 class BeneficiaryClient(_Client):
 	path = "/api/v1/farmers"
+	code_format: str | None = None  # "Level-prefixed unit id" sends woreda-<code> (B-1)
 
 	def page(self, woreda_code: str, cursor: str | None, page_size: int) -> Page:
-		params = {"level": "woreda", "code": woreda_code, "record_status": "ACTIVE", "page_size": page_size}
+		code = f"woreda-{woreda_code}" if self.code_format == "Level-prefixed unit id" else woreda_code
+		params = {"level": "woreda", "code": code, "record_status": "ACTIVE", "page_size": page_size}
 		if cursor:
 			params["cursor"] = cursor
 		body = self._get(params)
@@ -207,5 +209,7 @@ def people_client(audience: str):
 		timeout,
 	)
 	if audience == "Farmers":
-		return BeneficiaryClient(settings.beneficiary_base_url, tokens, timeout)
+		client = BeneficiaryClient(settings.beneficiary_base_url, tokens, timeout)
+		client.code_format = settings.area_code_format
+		return client
 	return StaffClient(settings.da_base_url, tokens, timeout)

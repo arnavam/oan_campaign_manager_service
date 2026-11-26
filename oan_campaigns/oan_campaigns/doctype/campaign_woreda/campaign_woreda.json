@@ -6,6 +6,10 @@
  "field_order": [
   "campaign",
   "woreda_code",
+  "zone",
+  "region",
+  "estimated_people",
+  "added_by_sync",
   "wave_order",
   "state",
   "counts_section",
@@ -35,6 +39,35 @@
    "label": "Woreda Code",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "zone",
+   "fieldtype": "Link",
+   "label": "Zone",
+   "options": "OAN Area",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "region",
+   "fieldtype": "Link",
+   "label": "Region",
+   "options": "OAN Area",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "estimated_people",
+   "fieldtype": "Int",
+   "label": "Estimated People",
+   "read_only": 1,
+   "description": "Counted from the people source after the plan changes; empty until then"
+  },
+  {
+   "fieldname": "added_by_sync",
+   "fieldtype": "Check",
+   "label": "Added by Sync",
+   "read_only": 1
   },
   {
    "fieldname": "wave_order",
@@ -113,7 +146,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 18:00:00.000000",
+ "modified": "2026-11-26 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "Campaign Woreda",

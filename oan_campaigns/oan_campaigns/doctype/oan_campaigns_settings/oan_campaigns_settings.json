@@ -12,6 +12,14 @@
   "keycloak_token_url",
   "keycloak_client_id",
   "keycloak_client_secret",
+  "sec_master_data",
+  "master_data_url",
+  "master_data_api",
+  "master_data_token",
+  "area_code_format",
+  "col_master_data",
+  "areas_last_synced_on",
+  "areas_last_sync_summary",
   "sec_bot",
   "bot_link",
   "sec_waves",
@@ -73,6 +81,55 @@
    "fieldname": "keycloak_client_secret",
    "fieldtype": "Password",
    "label": "Client Secret"
+  },
+  {
+   "fieldname": "sec_master_data",
+   "fieldtype": "Section Break",
+   "label": "Master Data (areas)"
+  },
+  {
+   "fieldname": "master_data_url",
+   "fieldtype": "Data",
+   "label": "Master Data URL",
+   "description": "e.g. https://master-data.example.invalid"
+  },
+  {
+   "fieldname": "master_data_api",
+   "fieldtype": "Select",
+   "label": "Master Data Route",
+   "options": "Public catalogue\nGeo API",
+   "default": "Public catalogue",
+   "description": "Public catalogue: GET /public/geography/units (read-only, needs the catalogue published). Geo API: POST /geo/get_all_geo_levels and /geo/get_geo_level_values"
+  },
+  {
+   "fieldname": "master_data_token",
+   "fieldtype": "Password",
+   "label": "Master Data Token",
+   "description": "Optional. Empty: the Geo API gets the service account token; the public catalogue needs none"
+  },
+  {
+   "fieldname": "area_code_format",
+   "fieldtype": "Select",
+   "label": "Area Code Format",
+   "options": "Bare P-code\nLevel-prefixed unit id",
+   "default": "Bare P-code",
+   "description": "How Master Data and the beneficiary API write area codes: ET040801, or woreda-ET040801"
+  },
+  {
+   "fieldname": "col_master_data",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "areas_last_synced_on",
+   "fieldtype": "Datetime",
+   "label": "Areas Last Synced On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "areas_last_sync_summary",
+   "fieldtype": "Small Text",
+   "label": "Last Sync Result",
+   "read_only": 1
   },
   {
    "fieldname": "sec_bot",
@@ -181,7 +238,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-26 18:00:00.000000",
+ "modified": "2026-11-26 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "OAN Campaigns Settings",

@@ -1,0 +1,144 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 20:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "area_code",
+  "area_name",
+  "level",
+  "parent_oan_area",
+  "active",
+  "unit_id",
+  "is_group",
+  "lft",
+  "rgt",
+  "old_parent"
+ ],
+ "fields": [
+  {
+   "fieldname": "area_code",
+   "fieldtype": "Data",
+   "label": "Code",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "Bare P-code, e.g. ET040801 (the code the people sources filter on)"
+  },
+  {
+   "fieldname": "area_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "level",
+   "fieldtype": "Select",
+   "label": "Level",
+   "options": "Region\nZone\nWoreda",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "parent_oan_area",
+   "fieldtype": "Link",
+   "label": "Parent",
+   "options": "OAN Area",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "active",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Cleared when Master Data no longer lists the area (it is never deleted)"
+  },
+  {
+   "fieldname": "unit_id",
+   "fieldtype": "Data",
+   "label": "Master Data Unit ID",
+   "read_only": 1,
+   "description": "The unit id as Master Data gives it"
+  },
+  {
+   "fieldname": "is_group",
+   "fieldtype": "Check",
+   "label": "Is Group",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lft",
+   "fieldtype": "Int",
+   "label": "Left",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "rgt",
+   "fieldtype": "Int",
+   "label": "Right",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "old_parent",
+   "fieldtype": "Link",
+   "label": "Old Parent",
+   "options": "OAN Area",
+   "hidden": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-26 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OAN Campaigns",
+ "name": "OAN Area",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:area_code",
+ "naming_rule": "By fieldname",
+ "is_tree": 1,
+ "nsm_parent_field": "parent_oan_area",
+ "title_field": "area_name",
+ "show_title_field_in_link": 1,
+ "search_fields": "area_name,level",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Campaign Manager",
+   "report": 1
+  },
+  {
+   "read": 1,
+   "role": "Campaign Approver",
+   "report": 1
+  },
+  {
+   "read": 1,
+   "role": "Campaign Viewer",
+   "report": 1
+  }
+ ]
+}

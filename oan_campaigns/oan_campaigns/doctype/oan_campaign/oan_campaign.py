@@ -3,7 +3,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from oan_campaigns import messages
+from oan_campaigns import areas, messages
 
 MANAGER, APPROVER = "Campaign Manager", "Campaign Approver"
 
@@ -12,7 +12,6 @@ CONTENT_FIELDS = (
 	"campaign_name",
 	"purpose",
 	"audience",
-	"areas",
 	"sponsor",
 	"bot_link",
 	"max_parts",
@@ -46,7 +45,7 @@ class OANCampaign(Document):
 			return
 		for field in WORKFLOW_FIELDS:  # a form or API save cannot move the campaign on
 			self.set(field, before.get(field))
-		if not any(self.has_value_changed(f) for f in CONTENT_FIELDS):
+		if not any(self.has_value_changed(f) for f in CONTENT_FIELDS) and not self._areas_changed(before):
 			return
 		if before.status == "Approved":
 			# The approver must always see the exact text that goes out.
@@ -58,9 +57,27 @@ class OANCampaign(Document):
 		elif before.status not in EDITABLE:
 			frappe.throw(_("A campaign that is {0} cannot be edited.").format(_(before.status)))
 
+	def on_update(self):
+		# The plan follows the area picks while the campaign can be edited (Draft, Rejected,
+		# and an Approved campaign that an edit just returned to Draft).
+		if self.status in EDITABLE:
+			areas.expand_plan(self)
+
 	def on_trash(self):
 		if self.ever_submitted or self.status != "Draft":
 			frappe.throw(_("Only a draft that was never submitted can be deleted."))
+		frappe.db.delete("Campaign Woreda", {"campaign": self.name})
+
+	def _areas_changed(self, before) -> bool:
+		"""The zone or woreda picks differ from the saved ones (the Region filter is not a pick)."""
+
+		def picks(doc):
+			return (
+				sorted(r.zone for r in doc.get("area_zones") or []),
+				sorted(r.woreda for r in doc.get("area_woredas") or []),
+			)
+
+		return picks(self) != picks(before)
 
 	def _reset_workflow(self):
 		self.status, self.reject_reason = "Draft", None
@@ -138,6 +155,19 @@ class OANCampaign(Document):
 		return self._move("Cancelled", ("Approved", "Running", "Paused"), [APPROVER])
 
 	@frappe.whitelist()
+	def set_woreda_order(self, codes: list | str):
+		"""Reorder the wave plan (Manager, while the campaign can be edited). ``codes``: woreda
+		codes in the new order; any other woreda of the plan follows them."""
+		if MANAGER not in frappe.get_roles():
+			frappe.throw(_("You need the role {0} to do this.").format(MANAGER), frappe.PermissionError)
+		self.reload()
+		if self.status not in EDITABLE:
+			frappe.throw(_("A campaign that is {0} cannot be edited.").format(_(self.status)))
+		if isinstance(codes, str):
+			codes = frappe.parse_json(codes)
+		areas.set_order(self.name, [str(c) for c in codes or []])
+
+	@frappe.whitelist()
 	def duplicate(self):
 		"""A new Draft with this campaign's message and settings."""
 		if MANAGER not in frappe.get_roles():
@@ -146,6 +176,7 @@ class OANCampaign(Document):
 		new.campaign_name = _("{0} (copy)").format(self.campaign_name)[:140]
 		for field in ("en_template", "am_template"):  # copied text stays, the template link does not
 			new.set(field, None)
+		new.woreda_order_custom = 0  # the copy's plan starts from the default order
 		new.insert()
 		return new.name
 
