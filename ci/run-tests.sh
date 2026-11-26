@@ -5,6 +5,7 @@
 #   CONNECTOR_DIR=/path/to/oan_messaging_connector ci/run-tests.sh
 #
 # CONNECTOR_DIR must be a plain clone of the connector (default: ../oan_messaging_connector).
+# COMPOSE_PROJECT overrides the compose project name (default oan-p6-checks).
 # Set KEEP=1 to leave the stack running for inspection (remove it with the last command
 # printed). Takes several minutes: it builds a bench from scratch.
 set -euo pipefail
@@ -12,7 +13,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export APP_DIR="$(cd "$here/.." && pwd)"
 export CONNECTOR_DIR="$(cd "${CONNECTOR_DIR:-$APP_DIR/../oan_messaging_connector}" && pwd)"
-project=oan-p6-checks
+project="${COMPOSE_PROJECT:-oan-p6-checks}"
 compose=(docker compose -p "$project" -f "$here/compose.yaml")
 
 cleanup() {

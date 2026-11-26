@@ -1,0 +1,141 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "campaign",
+  "woreda_code",
+  "wave_order",
+  "state",
+  "counts_section",
+  "targeted",
+  "no_phone",
+  "skipped",
+  "queued",
+  "delivered",
+  "failed",
+  "expired",
+  "linked"
+ ],
+ "fields": [
+  {
+   "fieldname": "campaign",
+   "fieldtype": "Link",
+   "label": "Campaign",
+   "options": "OAN Campaign",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "woreda_code",
+   "fieldtype": "Data",
+   "label": "Woreda Code",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "wave_order",
+   "fieldtype": "Int",
+   "label": "Wave Order",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "State",
+   "options": "Waiting\nSending\nDone",
+   "default": "Waiting",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "counts_section",
+   "fieldtype": "Section Break",
+   "label": "Counts"
+  },
+  {
+   "fieldname": "targeted",
+   "fieldtype": "Int",
+   "label": "Targeted",
+   "default": "0"
+  },
+  {
+   "fieldname": "no_phone",
+   "fieldtype": "Int",
+   "label": "No Phone",
+   "default": "0"
+  },
+  {
+   "fieldname": "skipped",
+   "fieldtype": "Int",
+   "label": "Skipped",
+   "default": "0"
+  },
+  {
+   "fieldname": "queued",
+   "fieldtype": "Int",
+   "label": "Queued",
+   "default": "0"
+  },
+  {
+   "fieldname": "delivered",
+   "fieldtype": "Int",
+   "label": "Delivered",
+   "default": "0"
+  },
+  {
+   "fieldname": "failed",
+   "fieldtype": "Int",
+   "label": "Failed",
+   "default": "0"
+  },
+  {
+   "fieldname": "expired",
+   "fieldtype": "Int",
+   "label": "Expired",
+   "default": "0"
+  },
+  {
+   "fieldname": "linked",
+   "fieldtype": "Int",
+   "label": "Linked",
+   "default": "0"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OAN Campaigns",
+ "name": "Campaign Woreda",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Campaign Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Campaign Approver",
+   "read": 1
+  },
+  {
+   "role": "Campaign Viewer",
+   "read": 1,
+   "export": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash"
+}

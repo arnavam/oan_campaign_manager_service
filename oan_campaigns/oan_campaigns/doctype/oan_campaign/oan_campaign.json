@@ -1,0 +1,315 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "campaign_name",
+  "status",
+  "reject_reason",
+  "settings_section",
+  "purpose",
+  "audience",
+  "sponsor",
+  "column_break_1",
+  "areas",
+  "bot_link",
+  "message_section",
+  "max_parts",
+  "en_template",
+  "apply_en_template",
+  "message_en",
+  "insert_link_en",
+  "en_counter",
+  "column_break_2",
+  "am_template",
+  "apply_am_template",
+  "message_am",
+  "insert_link_am",
+  "am_counter",
+  "preview_section",
+  "preview_message",
+  "wave_section",
+  "start_time",
+  "daily_cap",
+  "column_break_3",
+  "sending_from",
+  "sending_to",
+  "approval_section",
+  "maker",
+  "approver",
+  "approved_on",
+  "ever_submitted"
+ ],
+ "fields": [
+  {
+   "fieldname": "campaign_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nSubmitted\nRejected\nApproved\nRunning\nPaused\nCompleted\nCancelled",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "reject_reason",
+   "fieldtype": "Small Text",
+   "label": "Reject Reason",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.reject_reason"
+  },
+  {
+   "fieldname": "settings_section",
+   "fieldtype": "Section Break",
+   "label": "Campaign"
+  },
+  {
+   "fieldname": "purpose",
+   "fieldtype": "Select",
+   "label": "Purpose",
+   "options": "Invitation\nAnnouncement",
+   "default": "Invitation",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "audience",
+   "fieldtype": "Select",
+   "label": "Audience",
+   "options": "Farmers\nStaff\nParticipants",
+   "default": "Farmers",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sponsor",
+   "fieldtype": "Link",
+   "label": "Sponsor",
+   "options": "Campaign Sponsor"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "areas",
+   "fieldtype": "Small Text",
+   "label": "Areas",
+   "description": "Woreda codes, one per line."
+  },
+  {
+   "fieldname": "bot_link",
+   "fieldtype": "Data",
+   "label": "Bot Link",
+   "description": "Public link to the bot. Added to the message with {bot_link}."
+  },
+  {
+   "fieldname": "message_section",
+   "fieldtype": "Section Break",
+   "label": "Message"
+  },
+  {
+   "fieldname": "max_parts",
+   "fieldtype": "Int",
+   "label": "Max Parts",
+   "default": "1",
+   "reqd": 1,
+   "description": "SMS parts allowed for each language, 1 to 3."
+  },
+  {
+   "fieldname": "en_template",
+   "fieldtype": "Link",
+   "label": "English template",
+   "options": "Campaign Template",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "apply_en_template",
+   "fieldtype": "Button",
+   "label": "Start from template"
+  },
+  {
+   "fieldname": "message_en",
+   "fieldtype": "Text",
+   "label": "English message"
+  },
+  {
+   "fieldname": "insert_link_en",
+   "fieldtype": "Button",
+   "label": "Insert bot link"
+  },
+  {
+   "fieldname": "en_counter",
+   "fieldtype": "HTML",
+   "label": "En Counter"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "am_template",
+   "fieldtype": "Link",
+   "label": "Amharic template",
+   "options": "Campaign Template",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "apply_am_template",
+   "fieldtype": "Button",
+   "label": "Start from template"
+  },
+  {
+   "fieldname": "message_am",
+   "fieldtype": "Text",
+   "label": "Amharic message"
+  },
+  {
+   "fieldname": "insert_link_am",
+   "fieldtype": "Button",
+   "label": "Insert bot link"
+  },
+  {
+   "fieldname": "am_counter",
+   "fieldtype": "HTML",
+   "label": "Am Counter"
+  },
+  {
+   "fieldname": "preview_section",
+   "fieldtype": "Section Break",
+   "label": "Preview"
+  },
+  {
+   "fieldname": "preview_message",
+   "fieldtype": "Button",
+   "label": "Preview both messages"
+  },
+  {
+   "fieldname": "wave_section",
+   "fieldtype": "Section Break",
+   "label": "Wave plan"
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Datetime",
+   "label": "Start Time"
+  },
+  {
+   "fieldname": "daily_cap",
+   "fieldtype": "Int",
+   "label": "Daily cap"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sending_from",
+   "fieldtype": "Time",
+   "label": "Sending From"
+  },
+  {
+   "fieldname": "sending_to",
+   "fieldtype": "Time",
+   "label": "Sending To"
+  },
+  {
+   "fieldname": "approval_section",
+   "fieldtype": "Section Break",
+   "label": "Approval"
+  },
+  {
+   "fieldname": "maker",
+   "fieldtype": "Link",
+   "label": "Maker",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approver",
+   "fieldtype": "Link",
+   "label": "Approver",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "ever_submitted",
+   "fieldtype": "Check",
+   "label": "Ever Submitted",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OAN Campaigns",
+ "name": "OAN Campaign",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Campaign Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "report": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1
+  },
+  {
+   "role": "Campaign Approver",
+   "read": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Campaign Viewer",
+   "read": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "format:CAMP-{#####}",
+ "naming_rule": "Expression",
+ "track_changes": 1,
+ "title_field": "campaign_name",
+ "search_fields": "campaign_name,audience,status",
+ "show_title_field_in_link": 1
+}
