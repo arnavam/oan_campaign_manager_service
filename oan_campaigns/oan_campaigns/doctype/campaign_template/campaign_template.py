@@ -32,8 +32,12 @@ class CampaignTemplate(Document):
 			frappe.throw(_("You need the role {0} to do this.").format(APPROVER), frappe.PermissionError)
 		self.reload()
 		self.approved, self.approved_by, self.approved_on = 1, frappe.session.user, now_datetime()
+		# Only this save may set the approval; reload() keeps flags, so clear it after.
 		self.flags.approving = True
-		self.save(ignore_permissions=True)
+		try:
+			self.save(ignore_permissions=True)
+		finally:
+			self.flags.approving = False
 		return self.name
 
 
