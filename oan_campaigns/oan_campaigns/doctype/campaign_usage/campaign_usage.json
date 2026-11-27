@@ -1,0 +1,89 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "month",
+  "sponsor",
+  "campaign",
+  "parts_sent",
+  "parts_delivered"
+ ],
+ "fields": [
+  {
+   "fieldname": "month",
+   "fieldtype": "Date",
+   "label": "Month (first day)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sponsor",
+   "fieldtype": "Link",
+   "label": "Sponsor",
+   "options": "Campaign Sponsor",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "campaign",
+   "fieldtype": "Link",
+   "label": "Campaign",
+   "options": "OAN Campaign",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "parts_sent",
+   "fieldtype": "Int",
+   "label": "SMS parts sent",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "parts_delivered",
+   "fieldtype": "Int",
+   "label": "SMS parts delivered",
+   "default": "0",
+   "in_list_view": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OAN Campaigns",
+ "name": "Campaign Usage",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Campaign Manager",
+   "read": 1
+  },
+  {
+   "role": "Campaign Approver",
+   "read": 1,
+   "export": 1
+  },
+  {
+   "role": "Campaign Viewer",
+   "read": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash"
+}

@@ -12,9 +12,29 @@ woreda.
   list, the waves and the statistics.
 - Sign-in is the shared Keycloak sign-in of `oan_auth_service`.
 
-Status: **skeleton only, not released**. The app has the module "OAN Campaigns" and no
-doctypes yet. Campaign records, waves and statistics come in later changes. Licensed under
+Status: **not released**. The app has the records, roles, approval flow and the message
+editor with drafts (see "What is built"). Waves, sending and statistics come in later changes. Licensed under
 the MIT License, the same as the connector (see `LICENSE`).
+
+## What is built
+
+- **Roles**: Campaign Manager (maker), Campaign Approver (checker), Campaign Viewer. They
+  are created on install and on every migrate.
+- **Records**: OAN Campaign, Campaign Template, Campaign Woreda, Campaign Recipient,
+  Campaign Sponsor, Campaign Usage.
+- **Life cycle**: Draft, Submitted, Approved or Rejected, Running, Paused, Completed or
+  Cancelled. Maker and approver must be different users. Any edit of an Approved campaign
+  returns it to Draft. A Submitted, Running, Paused, Completed or Cancelled campaign cannot
+  be edited. Waves and the scheduler that start and complete a campaign come later.
+- **Message editor**: English and Amharic boxes, start from an approved template, insert
+  `{bot_link}`, live character and SMS part count (the connector's `sms_parts`), preview.
+  Submitting is refused if a language is empty, needs the bot link and has none, or is over
+  `max_parts` (1 to 3).
+- **Drafts**: save at any time, auto-save of the open draft every 30 seconds, the report
+  "Campaign Drafts" (name, audience, last change, changed by, rejection reason), delete of a
+  never-submitted draft, Duplicate.
+- **Templates**: name, language, text; a Campaign Approver approves a template once before
+  it can be picked. Changing the text of an approved template needs a new approval.
 
 ## Design
 
@@ -50,6 +70,10 @@ on a site that does not have it.
 
 ## Tests
 
+GitHub Actions also runs these tests on every pull request (`.github/workflows/tests.yml`). It
+needs the repository secret `CONNECTOR_READ_TOKEN`: a fine-grained token with read-only access to
+the `dineshriyer/oan_messaging_connector` repository.
+
 The tests run on a throw-away Frappe bench in Docker (Frappe v16.56.0, Python 3.14,
 MariaDB 11.8, Redis) with the connector installed. No ports are published and the stack
 is removed when the run ends. It builds a bench from scratch, so it takes several minutes.
@@ -63,7 +87,7 @@ ci/run-tests.sh
 ```
 
 Another place for the connector clone: `CONNECTOR_DIR=/path/to/clone ci/run-tests.sh`.
-`KEEP=1` leaves the stack running; remove it with
+`COMPOSE_PROJECT=<name>` changes the compose project name. `KEEP=1` leaves the stack running; remove it with
 `docker compose -p oan-p6-checks -f ci/compose.yaml down -v`.
 
 The script (`ci/run-tests.sh`) starts the stack with `ci/compose.yaml` (compose project

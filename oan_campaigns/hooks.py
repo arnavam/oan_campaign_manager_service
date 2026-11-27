@@ -9,3 +9,7 @@ app_license = "MIT"
 # campaign, the recipient list, the waves and the statistics. Sign-in is the shared Keycloak
 # sign-in of oan_auth_service, installed on the same site.
 required_apps = ["oan_messaging_connector"]
+
+# Roles are created on install and kept on migrate.
+after_install = "oan_campaigns.setup.ensure_roles"
+after_migrate = "oan_campaigns.setup.ensure_roles"
