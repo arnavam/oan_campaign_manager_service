@@ -21,6 +21,8 @@ after_migrate = "oan_campaigns.setup.ensure_roles"
 scheduler_events = {
 	"cron": {
 		"* * * * *": ["oan_campaigns.waves.run"],
+		# Statistics: counts by woreda, failures by gateway code, linked counts, usage.
+		"*/15 * * * *": ["oan_campaigns.statistics.run_rollup"],
 	},
 	"weekly": ["oan_campaigns.areas.run_scheduled_sync"],
 }

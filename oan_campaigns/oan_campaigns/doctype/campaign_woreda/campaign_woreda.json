@@ -17,10 +17,16 @@
   "no_phone",
   "skipped",
   "queued",
+  "sent",
   "delivered",
   "failed",
   "expired",
   "linked",
+  "retried_messages",
+  "retry_attempts",
+  "rolled_up_on",
+  "failures",
+  "events_only",
   "cursor"
  ],
  "fields": [
@@ -92,49 +98,102 @@
    "fieldname": "targeted",
    "fieldtype": "Int",
    "label": "Targeted",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
   },
   {
    "fieldname": "no_phone",
    "fieldtype": "Int",
    "label": "No Phone",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
   },
   {
    "fieldname": "skipped",
    "fieldtype": "Int",
    "label": "Skipped",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
   },
   {
    "fieldname": "queued",
    "fieldtype": "Int",
    "label": "Queued",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent",
+   "fieldtype": "Int",
+   "label": "Sent",
+   "default": "0",
+   "read_only": 1,
+   "description": "Sent by the gateway (OAN status sent or delivered)"
   },
   {
    "fieldname": "delivered",
    "fieldtype": "Int",
    "label": "Delivered",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
   },
   {
    "fieldname": "failed",
    "fieldtype": "Int",
    "label": "Failed",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
   },
   {
    "fieldname": "expired",
    "fieldtype": "Int",
    "label": "Expired",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
   },
   {
    "fieldname": "linked",
    "fieldtype": "Int",
    "label": "Linked",
-   "default": "0"
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "retried_messages",
+   "fieldtype": "Int",
+   "label": "Messages Retried",
+   "default": "0",
+   "read_only": 1,
+   "description": "SMS that needed more than one attempt"
+  },
+  {
+   "fieldname": "retry_attempts",
+   "fieldtype": "Int",
+   "label": "Retry Attempts",
+   "default": "0",
+   "read_only": 1,
+   "description": "Attempts after the first, all SMS together"
+  },
+  {
+   "fieldname": "rolled_up_on",
+   "fieldtype": "Datetime",
+   "label": "Counted On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "failures",
+   "fieldtype": "Table",
+   "label": "Failures by Gateway Code",
+   "options": "Campaign Woreda Failure",
+   "read_only": 1
+  },
+  {
+   "fieldname": "events_only",
+   "fieldtype": "Check",
+   "label": "Registration Events Only",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "A statistics row for invitations from registration events outside the plan; the waves never read it"
   },
   {
    "fieldname": "cursor",
@@ -146,7 +205,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 20:00:00.000000",
+ "modified": "2026-11-27 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "Campaign Woreda",

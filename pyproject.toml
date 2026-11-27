@@ -6,7 +6,12 @@ requires-python = ">=3.11"
 readme = "README.md"
 license = { text = "MIT" }
 dynamic = ["version"]
-dependencies = []
+# segno makes the campaign QR codes locally (pure Python, no online service).
+dependencies = ["segno==1.6.6"]
+
+# Test only: decodes the QR codes the tests make (a binary wheel, no system library).
+[tool.bench.dev-dependencies]
+zxing-cpp = "==3.2.0.post1"
 
 [build-system]
 requires = ["flit_core >=3.4,<4"]

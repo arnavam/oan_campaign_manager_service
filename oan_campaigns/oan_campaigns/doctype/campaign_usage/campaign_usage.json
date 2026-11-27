@@ -17,7 +17,9 @@
    "label": "Month (first day)",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "description": "The first day of the month (Africa/Addis_Ababa)"
   },
   {
    "fieldname": "sponsor",
@@ -25,7 +27,8 @@
    "label": "Sponsor",
    "options": "Campaign Sponsor",
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "read_only": 1
   },
   {
    "fieldname": "campaign",
@@ -34,26 +37,29 @@
    "options": "OAN Campaign",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "read_only": 1
   },
   {
    "fieldname": "parts_sent",
    "fieldtype": "Int",
    "label": "SMS parts sent",
    "default": "0",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "read_only": 1
   },
   {
    "fieldname": "parts_delivered",
    "fieldtype": "Int",
    "label": "SMS parts delivered",
    "default": "0",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-11-27 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "Campaign Usage",
