@@ -433,7 +433,8 @@ def create_campaign(**kwargs):
 	+ "the workflow and what the caller may do now (`actions`).",
 	tags=TAGS,
 )
-def get_campaign(name: str):
+def get_campaign(**kwargs):
+	name = kwargs["name"]
 	return success_response(data={"campaign": _detail(_get(name))}, message=_("Campaign retrieved"))
 
 
@@ -463,7 +464,8 @@ def update_campaign(name: str, **kwargs):
 @require_role([MANAGER])
 @validate_request(CampaignRef)
 @api_doc(summary="Delete a draft", description="Only a Draft that was never submitted.", tags=TAGS)
-def delete_campaign(name: str):
+def delete_campaign(**kwargs):
+	name = kwargs["name"]
 	_get(name)
 	frappe.delete_doc(DOCTYPE, name)
 	return success_response(data={"name": name}, message=_("Draft deleted"))
@@ -474,7 +476,8 @@ def delete_campaign(name: str):
 @require_role([MANAGER])
 @validate_request(CampaignRef)
 @api_doc(summary="Duplicate a campaign", description="A new Draft with this campaign's messages.", tags=TAGS)
-def duplicate_campaign(name: str):
+def duplicate_campaign(**kwargs):
+	name = kwargs["name"]
 	new = _get(name).duplicate()
 	return success_response(data={"campaign": _detail(frappe.get_doc(DOCTYPE, new))}, message=_("Copy made"))
 
@@ -488,7 +491,8 @@ def _life_cycle(path: str, method: str, summary: str, description: str, roles: l
 	@require_role(roles)
 	@validate_request(CampaignRef)
 	@api_doc(summary=summary, description=description, tags=TAGS)
-	def endpoint(name: str):
+	def endpoint(**kwargs):
+		name = kwargs["name"]
 		return success_response(data={"campaign": _move(name, method)}, message=_(summary))
 
 	endpoint.__name__ = f"{path}_campaign"
@@ -524,7 +528,9 @@ cancel_campaign = _life_cycle(
 @require_role([APPROVER])
 @validate_request(RejectCampaign)
 @api_doc(summary="Reject", description="Submitted to Rejected. The reason is shown to the maker.", tags=TAGS)
-def reject_campaign(name: str, reason: str):
+def reject_campaign(**kwargs):
+	name = kwargs["name"]
+	reason = kwargs["reason"]
 	return success_response(data={"campaign": _move(name, "reject", reason)}, message=_("Campaign rejected"))
 
 
@@ -537,7 +543,9 @@ def reject_campaign(name: str, reason: str):
 	description="Woreda codes in the new order; woredas of the plan not named follow them.",
 	tags=TAGS,
 )
-def set_woreda_order(name: str, codes: list[str]):
+def set_woreda_order(**kwargs):
+	name = kwargs["name"]
+	codes = kwargs["codes"]
 	doc = _get(name)
 	doc.set_woreda_order(codes)
 	doc.reload()
@@ -558,7 +566,11 @@ def set_woreda_order(name: str, codes: list[str]):
 	+ "queued and delivered per day. `linked` only on invitation campaigns.",
 	tags=TAGS,
 )
-def get_campaign_statistics(name: str, region=None, zones=None, woredas=None):
+def get_campaign_statistics(**kwargs):
+	name = kwargs["name"]
+	region = kwargs["region"]
+	zones = kwargs["zones"]
+	woredas = kwargs["woredas"]
 	data = statistics.get_statistics(name, region=region, zones=zones, woredas=woredas)
 	return success_response(data={"statistics": data}, message=_("Statistics retrieved"))
 
@@ -572,7 +584,8 @@ def get_campaign_statistics(name: str, region=None, zones=None, woredas=None):
 	description="The bot link tagged with the campaign's audience, and its QR code as SVG.",
 	tags=TAGS,
 )
-def get_qr(name: str):
+def get_qr(**kwargs):
+	name = kwargs["name"]
 	return success_response(data=qr.qr_preview(name), message=_("QR code"))
 
 
@@ -592,7 +605,9 @@ def get_qr(name: str):
 	+ "usual JSON envelope.",
 	tags=TAGS,
 )
-def download_qr(name: str, kind: str = "png"):
+def download_qr(**kwargs):
+	name = kwargs["name"]
+	kind = kwargs["kind"]
 	content = qr.make(qr.campaign_link(_get(name).name), kind)
 	# Marks the answer as a file, so the error handler passes it on unchanged.
 	frappe.local.response["type"] = "download"

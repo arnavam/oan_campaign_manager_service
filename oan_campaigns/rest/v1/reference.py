@@ -91,7 +91,12 @@ def get_health():
 	+ "zone with `parent`; woredas of a region with `region`. Sorted by name.",
 	tags=["Areas"],
 )
-def list_areas(level: str, parent=None, region=None, search=None, include_inactive=False):
+def list_areas(**kwargs):
+	level = kwargs["level"]
+	parent = kwargs["parent"]
+	region = kwargs["region"]
+	search = kwargs["search"]
+	include_inactive = kwargs["include_inactive"]
 	filters: dict = {"level": level}
 	if not include_inactive:
 		filters["active"] = 1
@@ -147,7 +152,7 @@ def get_area_sync():
 	+ "running campaigns at the end of their plan.",
 	tags=["Areas"],
 )
-def sync_areas():
+def sync_areas(**kwargs):
 	return success_response(data=areas.sync_now(), message=_("Sync queued"))
 
 
@@ -172,7 +177,9 @@ def list_sponsors():
 	+ "{bot_link} filled (a sample link when none is given).",
 	tags=["Campaigns"],
 )
-def count_message(text=None, bot_link=None):
+def count_message(**kwargs):
+	text = kwargs["text"]
+	bot_link = kwargs["bot_link"]
 	return success_response(data=messages.measure(messages.fill(text, bot_link)), message=_("Counted"))
 
 
@@ -181,7 +188,10 @@ def count_message(text=None, bot_link=None):
 @require_role(READ_ROLES)
 @validate_request(MessagePair)
 @api_doc(summary="Preview both messages", tags=["Campaigns"])
-def preview_messages(message_en=None, message_am=None, bot_link=None):
+def preview_messages(**kwargs):
+	message_en = kwargs["message_en"]
+	message_am = kwargs["message_am"]
+	bot_link = kwargs["bot_link"]
 	out = {}
 	for key, value in (("en", message_en), ("am", message_am)):
 		filled = messages.fill(value, bot_link)

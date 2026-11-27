@@ -164,7 +164,10 @@ def list_templates(**kwargs):
 @require_role([MANAGER])
 @validate_request(CreateTemplate)
 @api_doc(summary="Create a template", description="A new Draft template.", tags=TAGS)
-def create_template(template_name: str, language: str, text: str):
+def create_template(**kwargs):
+	template_name = kwargs["template_name"]
+	language = kwargs["language"]
+	text = kwargs["text"]
 	if frappe.db.exists(DOCTYPE, template_name):
 		frappe.throw(
 			_("A template named {0} already exists.").format(template_name), frappe.DuplicateEntryError
@@ -180,7 +183,8 @@ def create_template(template_name: str, language: str, text: str):
 @require_role(READ_ROLES)
 @validate_request(TemplateRef)
 @api_doc(summary="Get a template", tags=TAGS)
-def get_template(name: str):
+def get_template(**kwargs):
+	name = kwargs["name"]
 	return success_response(data={"template": _record(_get(name))}, message=_("Template retrieved"))
 
 
@@ -207,7 +211,8 @@ def update_template(name: str, **kwargs):
 @require_role([MANAGER])
 @validate_request(TemplateRef)
 @api_doc(summary="Delete a template", description="Refused while a campaign links to it.", tags=TAGS)
-def delete_template(name: str):
+def delete_template(**kwargs):
+	name = kwargs["name"]
 	_get(name)
 	frappe.delete_doc(DOCTYPE, name)
 	return success_response(data={"name": name}, message=_("Template deleted"))
@@ -218,7 +223,8 @@ def delete_template(name: str):
 @require_role([MANAGER])
 @validate_request(TemplateRef)
 @api_doc(summary="Submit a template for approval", tags=TAGS)
-def submit_template(name: str):
+def submit_template(**kwargs):
+	name = kwargs["name"]
 	doc = _get(name)
 	doc.submit_for_approval()
 	doc.reload()
@@ -230,7 +236,8 @@ def submit_template(name: str):
 @require_role([APPROVER])
 @validate_request(TemplateRef)
 @api_doc(summary="Approve a template", description="Approved once; it can then be picked.", tags=TAGS)
-def approve_template(name: str):
+def approve_template(**kwargs):
+	name = kwargs["name"]
 	doc = _get(name)
 	doc.approve()
 	doc.reload()

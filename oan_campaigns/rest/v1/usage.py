@@ -53,7 +53,11 @@ def _rate(sent: int, delivered: int) -> float | None:
 	+ "`delivery_rate` is delivered / sent (null when nothing was sent).",
 	tags=["Usage"],
 )
-def get_usage(month_from=None, month_to=None, sponsor=None, campaign=None):
+def get_usage(**kwargs):
+	month_from = kwargs["month_from"]
+	month_to = kwargs["month_to"]
+	sponsor = kwargs["sponsor"]
+	campaign = kwargs["campaign"]
 	rows = statistics.get_usage(_month(month_from), _month(month_to), sponsor, campaign)
 	names = dict(
 		frappe.get_all(
