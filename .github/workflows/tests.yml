@@ -81,6 +81,8 @@ jobs:
           bench set-config -g redis_socketio redis://127.0.0.1:6379/2
           bench get-app "$GITHUB_WORKSPACE/apps-src/oan_messaging_connector"
           bench get-app "$GITHUB_WORKSPACE/apps-src/oan_campaigns"
+          # The app's test-only dependency (pyproject.toml [tool.bench.dev-dependencies]).
+          ./env/bin/pip install "zxing-cpp==3.2.0.post1"
 
       - name: Create the test site
         working-directory: frappe-bench

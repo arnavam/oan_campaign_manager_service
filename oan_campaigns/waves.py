@@ -123,7 +123,10 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 			if queue_row(doc, frappe.get_doc(RECIPIENT, row.name), text, now) == "Queued":
 				used += text["parts"]
 
-	woredas = frappe.get_all(WOREDA, filters={"campaign": name}, fields=["name", "woreda_code", "state"])
+	# Statistics-only rows (registration events outside the plan) are not part of the waves.
+	woredas = frappe.get_all(
+		WOREDA, filters={"campaign": name, "events_only": 0}, fields=["name", "woreda_code", "state"]
+	)
 	if not woredas:
 		# Nothing planned (an always-on event campaign has no woredas): never completed.
 		return "queued" if held else "no_woredas"
@@ -178,6 +181,7 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 			counts["no_phone"] += 1
 
 	row = frappe.get_doc(WOREDA, woreda.name)
+	row.flags.counts_writer = True
 	for field, value in counts.items():
 		row.set(field, cint(row.get(field)) + value)
 	if not stopped:
@@ -308,7 +312,7 @@ def next_woreda(campaign: str):
 	"""The first woreda not Done, in the campaign's order: wave_order (unset last), then code."""
 	rows = frappe.get_all(
 		WOREDA,
-		filters={"campaign": campaign, "state": ["!=", "Done"]},
+		filters={"campaign": campaign, "state": ["!=", "Done"], "events_only": 0},
 		fields=["name", "woreda_code", "wave_order", "cursor", "state"],
 	)
 	if not rows:

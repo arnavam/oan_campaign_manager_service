@@ -13,7 +13,7 @@ woreda.
 - Sign-in is the shared Keycloak sign-in of `oan_auth_service`.
 
 Status: **not released**. The app has the records, roles, approval flow and the message
-editor with drafts, and the waves that queue SMS through the connector (see "What is built"). Statistics come in a later change. Licensed under
+editor with drafts, and the waves that queue SMS through the connector (see "What is built"). Statistics, usage and the QR code are in "Statistics and usage". Licensed under
 the MIT License, the same as the connector (see `LICENSE`).
 
 ## What is built
@@ -156,6 +156,54 @@ cap, like a wave. While it waits, the phone is kept on the Campaign Recipient ro
 field no role can read). The next scheduler run inside the sending hours queues it, before
 any woreda page, and clears the phone. A Cancelled or Completed campaign's held phones are
 cleared too.
+
+## Statistics and usage
+
+**Roll-up** (every 15 minutes) for each campaign that is Running, Paused, Completed or
+Cancelled. It reads the app's Campaign Recipient rows and the connector's outbox
+(`OAN Message`) and writes the counts on each Campaign Woreda row:
+
+| Column           | Meaning                                                                        |
+| ---------------- | ------------------------------------------------------------------------------ |
+| Targeted         | People of the woreda the campaign reached                                      |
+| No phone         | No phone on the record; nothing sent                                           |
+| Skipped          | Already invited elsewhere (counted by the waves)                               |
+| Queued           | Handed to the connector                                                        |
+| Sent             | OAN status `sent` or `delivered`                                               |
+| Delivered        | OAN status `delivered`                                                         |
+| Failed           | OAN status `failed`, or refused by OAN (outbox state `rejected` or `conflict`) |
+| Expired          | OAN status `expired`                                                           |
+| Messages retried | SMS that needed more than one attempt                                          |
+| Retry attempts   | Attempts after the first, all SMS together                                     |
+| Linked           | Invitations only: new bot links in the woreda since the campaign started       |
+
+- **Failures by gateway code**: a table on each row with the failure code
+  (`oan_failure_code`, or the `error_code` of a refusal), the provider status and the count.
+- **Linked**: Bot Services `GET /links/counts?since=<start day>`, with the service
+  account token (**Bot Services URL** in Settings). Farmer campaigns count `farmer_links`,
+  staff campaigns `staff_links`. Announcements have no Linked column. When Bot Services
+  cannot answer, the last counts stay.
+- Invitations from registration events whose woreda is not in the plan are counted on a
+  statistics-only row (hidden flag `events_only`) that the waves never read. An event
+  without a woreda is counted under `NONE`.
+- Counts are read-only: a save from the form or the API keeps the rolled-up values.
+
+**Campaign page** (desk page **Campaign Statistics**, or **Statistics** on the campaign):
+the same Region > Zone > Woreda filters as the picker. Totals roll up to the level chosen
+(nothing chosen: the whole campaign). It shows the totals, a daily chart (SMS queued and
+delivered per day), the woreda table and the failures by gateway code. Campaign Managers,
+Approvers and Viewers may open it; nobody edits counts.
+
+**Sponsor usage** (`Campaign Usage`): per month (Africa/Addis_Ababa), sponsor and campaign,
+the SMS parts sent and the SMS parts delivered. Both are kept, because the charge basis is
+not decided.
+
+**CSV export**: the filtered woreda table (with a total line) and the usage, from the
+campaign page. Viewers may export.
+
+**QR code**: **QR code** on the campaign shows a QR of the bot link with the audience tag
+(`?start=farmer`, `staff` or `participant`) and downloads it as PNG or SVG. It holds only
+the public link. It is made in the app with `segno`; no online service is called.
 
 ## Design
 

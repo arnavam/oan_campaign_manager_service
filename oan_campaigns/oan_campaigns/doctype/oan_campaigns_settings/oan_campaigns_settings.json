@@ -21,6 +21,7 @@
   "areas_last_synced_on",
   "areas_last_sync_summary",
   "sec_bot",
+  "bot_services_url",
   "bot_link",
   "sec_waves",
   "daily_cap",
@@ -137,6 +138,12 @@
    "label": "Bot"
   },
   {
+   "fieldname": "bot_services_url",
+   "fieldtype": "Data",
+   "label": "Bot Services URL",
+   "description": "For linked counts: GET /links/counts. e.g. https://bot.example.invalid. Called with the service account token"
+  },
+  {
    "fieldname": "bot_link",
    "fieldtype": "Data",
    "label": "Bot Link",
@@ -238,7 +245,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-26 20:00:00.000000",
+ "modified": "2026-11-27 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "OAN Campaigns Settings",

@@ -28,6 +28,31 @@ frappe.ui.form.on("OAN Campaign", {
 		}));
 	},
 
+	add_statistics_and_qr_buttons(frm) {
+		if (frm.is_new()) return;
+		frm.add_custom_button(__("Statistics"), () => frappe.set_route("campaign-statistics", frm.doc.name));
+		frm.add_custom_button(__("QR code"), () => {
+			frappe.xcall("oan_campaigns.qr.qr_preview", { campaign: frm.doc.name }).then((r) => {
+				const url = (kind) =>
+					`/api/method/oan_campaigns.qr.qr_download?campaign=${encodeURIComponent(frm.doc.name)}&kind=${kind}`;
+				const d = new frappe.ui.Dialog({
+					title: __("QR code"),
+					fields: [{ fieldtype: "HTML", fieldname: "qr" }],
+					primary_action_label: __("Download PNG"),
+					primary_action: () => window.open(url("png")),
+					secondary_action_label: __("Download SVG"),
+					secondary_action: () => window.open(url("svg")),
+				});
+				// The SVG is made on the server from the public link only.
+				d.fields_dict.qr.$wrapper.html(
+					`<div style="max-width:280px;margin:auto">${r.svg}</div>
+					<p class="text-muted small text-center">${frappe.utils.escape_html(r.link)}</p>`
+				);
+				d.show();
+			});
+		});
+	},
+
 	sync_areas(frm) {
 		frappe
 			.xcall("oan_campaigns.areas.sync_now")
@@ -47,6 +72,7 @@ frappe.ui.form.on("OAN Campaign", {
 	refresh(frm) {
 		frm.trigger("render_reject_reason");
 		frm.trigger("render_area_sync");
+		frm.trigger("add_statistics_and_qr_buttons");
 		frm.trigger("add_life_cycle_buttons");
 		frm.trigger("update_counters");
 		frm.trigger("lock_when_not_editable");

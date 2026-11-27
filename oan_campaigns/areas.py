@@ -437,7 +437,9 @@ def expand_plan(doc) -> None:
 	rows = {
 		r.woreda_code: r
 		for r in frappe.get_all(
-			WOREDA_ROW, filters={"campaign": doc.name}, fields=["name", "woreda_code", "wave_order"]
+			WOREDA_ROW,
+			filters={"campaign": doc.name, "events_only": 0},  # statistics-only rows are not the plan
+			fields=["name", "woreda_code", "wave_order"],
 		)
 	}
 	for code, row in rows.items():
@@ -466,7 +468,7 @@ def set_order(campaign: str, codes: list[str]) -> None:
 		r.woreda_code: r.name
 		for r in frappe.get_all(
 			WOREDA_ROW,
-			filters={"campaign": campaign},
+			filters={"campaign": campaign, "events_only": 0},
 			fields=["name", "woreda_code", "wave_order"],
 			order_by="wave_order asc",
 		)
