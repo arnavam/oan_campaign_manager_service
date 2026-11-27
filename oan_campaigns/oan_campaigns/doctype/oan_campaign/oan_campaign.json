@@ -12,8 +12,16 @@
   "audience",
   "sponsor",
   "column_break_1",
-  "areas",
   "bot_link",
+  "area_section",
+  "area_region",
+  "area_zones",
+  "area_woredas",
+  "column_break_areas",
+  "area_sync_info",
+  "sync_areas",
+  "area_note",
+  "woreda_order_custom",
   "message_section",
   "max_parts",
   "en_template",
@@ -103,16 +111,64 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "areas",
-   "fieldtype": "Small Text",
-   "label": "Areas",
-   "description": "Woreda codes, one per line."
-  },
-  {
    "fieldname": "bot_link",
    "fieldtype": "Data",
    "label": "Bot Link",
    "description": "Public link to the bot. Added to the message with {bot_link}."
+  },
+  {
+   "fieldname": "area_section",
+   "fieldtype": "Section Break",
+   "label": "Areas"
+  },
+  {
+   "fieldname": "area_region",
+   "fieldtype": "Link",
+   "label": "Region Filter",
+   "options": "OAN Area",
+   "description": "Narrows the zone and woreda lists. It is not itself a choice"
+  },
+  {
+   "fieldname": "area_zones",
+   "fieldtype": "Table MultiSelect",
+   "label": "Zones",
+   "options": "Campaign Area Zone",
+   "description": "A zone means all its woredas"
+  },
+  {
+   "fieldname": "area_woredas",
+   "fieldtype": "Table MultiSelect",
+   "label": "Woredas",
+   "options": "Campaign Area Woreda",
+   "description": "A woreda covers all its kebeles. A woreda in a chosen zone is counted once"
+  },
+  {
+   "fieldname": "column_break_areas",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "area_sync_info",
+   "fieldtype": "HTML",
+   "label": "Area Sync"
+  },
+  {
+   "fieldname": "sync_areas",
+   "fieldtype": "Button",
+   "label": "Sync areas now"
+  },
+  {
+   "fieldname": "area_note",
+   "fieldtype": "Small Text",
+   "label": "Old Area Text",
+   "read_only": 1,
+   "description": "The free-text areas from before the picker, kept for reference"
+  },
+  {
+   "fieldname": "woreda_order_custom",
+   "fieldtype": "Check",
+   "label": "Woreda Order Set by Hand",
+   "hidden": 1,
+   "read_only": 1
   },
   {
    "fieldname": "message_section",
@@ -263,7 +319,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-11-26 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "OAN Campaign",

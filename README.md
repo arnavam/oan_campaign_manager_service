@@ -13,7 +13,7 @@ woreda.
 - Sign-in is the shared Keycloak sign-in of `oan_auth_service`.
 
 Status: **not released**. The app has the records, roles, approval flow and the message
-editor with drafts (see "What is built"). Waves, sending and statistics come in later changes. Licensed under
+editor with drafts, and the waves that queue SMS through the connector (see "What is built"). Statistics come in a later change. Licensed under
 the MIT License, the same as the connector (see `LICENSE`).
 
 ## What is built
@@ -35,6 +35,127 @@ the MIT License, the same as the connector (see `LICENSE`).
   never-submitted draft, Duplicate.
 - **Templates**: name, language, text; a Campaign Approver approves a template once before
   it can be picked. Changing the text of an approved template needs a new approval.
+- **Waves and registration events**: OAN Campaigns Settings, the wave scheduler, queueing
+  through the connector and the registration event endpoint (the next two sections).
+
+## Waves and queueing
+
+**Settings** (`OAN Campaigns Settings`, System Manager):
+
+| Setting                                             | Default            | Meaning                                                                                                                                                                  |
+| --------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Beneficiary API URL                                 | none               | Farmers: `GET /api/v1/farmers?level=woreda&code=`, cursor paging, `primary_phone`                                                                                        |
+| DA Backend URL                                      | none               | Staff: R6 `GET /staff-by-area` of the DA backend (contract 0.3.0), page numbers. The URL is the DA Services prefix, e.g. `https://da.example.invalid/api/v1/da-services` |
+| Master Data URL, Route, Token, Area Code Format     | none               | See "Areas and the wave plan"                                                                                                                                            |
+| Bot Link                                            | none               | Fills `{bot_link}` when the campaign has no bot link of its own                                                                                                          |
+| Daily Cap per Campaign                              | 20,000 SMS parts   | A campaign may set its own **Daily Cap**                                                                                                                                 |
+| Sending From, Sending To                            | 08:00, 20:00       | A campaign may set its own hours (both ends)                                                                                                                             |
+| Time Zone                                           | Africa/Addis_Ababa | The sending hours and the day of the cap                                                                                                                                 |
+| Batch per Run                                       | 500                | People read per campaign per run: one page of one woreda (1 to 500, R6's page limit)                                                                                     |
+| Scheduler Interval                                  | 5 minutes          | The job runs every minute and acts once per interval                                                                                                                     |
+| Upstream Timeout                                    | 20 seconds         | For both people sources                                                                                                                                                  |
+| Registration Event Token                            | none               | See "Registration events". Empty: every event is refused                                                                                                                 |
+| Always-on Campaign for Farmers, Staff, Participants | none               | Where a registration event adds the person                                                                                                                               |
+
+**Service account.** Both people sources take one Keycloak service account (client
+credentials): **Token URL**, **Client ID** and **Client Secret** (a Password field). The app
+fetches the token, keeps it in the Frappe cache, and fetches a new one 30 seconds before it
+expires, or once when an upstream answers 401. The token is sent as `Authorization: Bearer`.
+Neither the token nor the secret is ever logged.
+
+**Each run**, for each campaign:
+
+1. An Approved campaign starts (Running) at its start time, or at once without one.
+2. A campaign is skipped when it is not Running, outside its sending hours, or at today's
+   cap. **Pause stops new queueing only**: SMS already queued still go.
+3. It takes the next woreda that is not Done, in the campaign's own order (`Wave Order` on
+   Campaign Woreda), then by woreda code. It reads one page of that woreda's people:
+   farmers from the beneficiary API, staff from the DA backend.
+4. For each person:
+   - already invited in this campaign: skipped;
+   - no phone, or not a mobile number: a Campaign Recipient row in state No Phone;
+   - otherwise a Campaign Recipient row, then `queue_sms(recipient, text, purpose="broadcast", source_reference="campaign:<campaign>:woreda:<code>:<recipient>", reference_doctype="Campaign Recipient", reference_name=<row>, event="campaign")`,
+     with the campaign's `max_parts`. The text is English when the person's language is
+     `en`, otherwise Amharic, with `{bot_link}` filled.
+5. Only queued SMS count against the cap, by their SMS parts and the time they were queued
+   (both kept on the row). Held registration events are queued first. When the
+   next SMS would pass the cap, the run stops. The page is read again next time and the
+   people already invited are passed over.
+6. A woreda is Done when its last page is read. The campaign is Completed when every
+   woreda is Done. A campaign with no woredas is never completed (the always-on event
+   campaigns have none).
+
+Counts on each Campaign Woreda: targeted, no phone, skipped (invited elsewhere), queued.
+Phone numbers and message text are never logged and never stored by this app; the
+connector stores each SMS and clears it after its retention period.
+
+## Areas and the wave plan
+
+**The area tree.** `OAN Area` holds Region > Zone > Woreda, synced from Master Data every
+week and when a Campaign Manager presses **Sync areas now** on a campaign. The sync only
+reads Master Data. The campaign form shows when it last ran.
+
+- **Master Data Route** in Settings picks the source:
+  - **Public catalogue** (default): `GET /public/geography/units?level=&include_retired=true`,
+    paged. The install must publish its geography; no token is needed.
+  - **Geo API**: `POST /geo/get_all_geo_levels`, then `POST /geo/get_geo_level_values`,
+    with the OpenG2P request envelope, a bearer token and a CSRF value. The token is the
+    **Master Data Token**, or the service account's when that is empty.
+- Codes are kept as bare P-codes (`ET040801`). **Area Code Format** says whether this
+  environment writes them as level-prefixed unit ids (`woreda-ET040801`); the beneficiary
+  API then gets that form.
+- An area that Master Data no longer lists, or lists as retired, is marked inactive. It is
+  never deleted. A sync where a whole level comes back empty changes nothing.
+
+**Picking areas.** A campaign picks **Zones** and **Woredas**. The **Region Filter** only
+narrows the lists: the zones to that region, and the woredas to the chosen zones (or to
+the region). A zone means all its active woredas; a woreda covers all its kebeles. A
+woreda reached both through its zone and directly is counted once.
+
+**The plan.** On save, the picks become `Campaign Woreda` rows: woreda, zone, region,
+state and estimated people. The default order is region, zone, woreda code. A Campaign
+Manager can reorder the plan (`set_woreda_order`) while the campaign is a Draft or
+Rejected; after that, new woredas from a changed pick go at the end. Changing the picks of
+an Approved campaign returns it to Draft. **Estimated people** is counted in the
+background by reading the woreda's pages, because the people sources have no count route.
+
+**Woredas added by the sync.** When the sync adds a woreda to a zone that a Running or
+Paused campaign picked whole, it joins that campaign's plan at the end, and the
+campaign's timeline notes it ("added by sync"). A Draft takes it on its next save.
+
+The old free-text `areas` field is gone. A patch keeps its text in the read-only
+**Old Area Text** field.
+
+## Registration events
+
+`POST /api/method/oan_campaigns.api.registration_event` adds one newly registered person
+to the always-on invitation campaign of their audience. How a registry's change reaches
+the app is not decided yet, so the endpoint is generic. The caller sends the Registration
+Event Token in the `X-OAN-Event-Token` header and this body:
+
+```json
+{
+  "event_id": "farmer-registry:approved:FR-0001",
+  "audience": "Farmers",
+  "person_reference": "FR-0001",
+  "phone": "+251900000101",
+  "language": "en",
+  "woreda_code": "ET040801"
+}
+```
+
+`phone`, `language` and `woreda_code` are optional. The answer is `{"result": ...}`:
+`queued`, `waiting` (outside the sending hours or at the daily cap), `no_phone`,
+`not_queued` (the connector did not queue it and logged why),
+`duplicate` (this `event_id` was handled before) or `already_invited`. With no always-on
+campaign set, or one that is not Running, the answer is 409 and nothing is recorded, so
+the event can be sent again. A wrong or missing token is refused.
+
+An event invitation waits for the campaign's sending hours and counts toward its daily
+cap, like a wave. While it waits, the phone is kept on the Campaign Recipient row (a hidden
+field no role can read). The next scheduler run inside the sending hours queues it, before
+any woreda page, and clears the phone. A Cancelled or Completed campaign's held phones are
+cleared too.
 
 ## Design
 

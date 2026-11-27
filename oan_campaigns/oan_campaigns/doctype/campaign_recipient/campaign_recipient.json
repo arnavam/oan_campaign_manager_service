@@ -9,7 +9,11 @@
   "person_reference",
   "language",
   "state",
-  "oan_message"
+  "oan_message",
+  "sms_parts",
+  "event_id",
+  "queued_at",
+  "phone"
  ],
  "fields": [
   {
@@ -33,7 +37,8 @@
    "fieldtype": "Data",
    "label": "Person Reference",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "search_index": 1
   },
   {
    "fieldname": "language",
@@ -56,11 +61,43 @@
    "fieldtype": "Link",
    "label": "OAN Message",
    "options": "OAN Message"
+  },
+  {
+   "fieldname": "sms_parts",
+   "fieldtype": "Int",
+   "label": "SMS Parts",
+   "read_only": 1,
+   "default": "0",
+   "description": "Parts charged for this SMS; counted against the campaign's daily cap"
+  },
+  {
+   "fieldname": "event_id",
+   "fieldtype": "Data",
+   "label": "Registration Event ID",
+   "read_only": 1,
+   "unique": 1,
+   "description": "Set when a registration event added this person; a replay of the same event adds nobody"
+  },
+  {
+   "fieldname": "queued_at",
+   "fieldtype": "Datetime",
+   "label": "Queued At",
+   "read_only": 1,
+   "description": "When the SMS was queued; the daily cap counts by this time"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone (until queued)",
+   "read_only": 1,
+   "hidden": 1,
+   "permlevel": 1,
+   "description": "Only for a registration event that waits for the sending hours or the cap; cleared once the SMS is queued"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-11-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
  "name": "Campaign Recipient",

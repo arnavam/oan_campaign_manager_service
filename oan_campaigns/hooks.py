@@ -13,3 +13,14 @@ required_apps = ["oan_messaging_connector"]
 # Roles are created on install and kept on migrate.
 after_install = "oan_campaigns.setup.ensure_roles"
 after_migrate = "oan_campaigns.setup.ensure_roles"
+
+# Waves: every minute the job checks the interval in OAN Campaigns Settings (default 5
+# minutes), then builds each Running campaign's queue through the connector.
+# Areas: the Region > Zone > Woreda tree is synced from Master Data every week (and on
+# "Sync now" on the campaign form).
+scheduler_events = {
+	"cron": {
+		"* * * * *": ["oan_campaigns.waves.run"],
+	},
+	"weekly": ["oan_campaigns.areas.run_scheduled_sync"],
+}

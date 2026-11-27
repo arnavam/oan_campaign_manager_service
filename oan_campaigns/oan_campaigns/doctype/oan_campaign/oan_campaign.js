@@ -13,10 +13,40 @@ frappe.ui.form.on("OAN Campaign", {
 				filters: { approved: 1, language: l.language },
 			}));
 		}
+		// Areas: the Region filter narrows the zones; the zones (or the region) narrow the woredas.
+		frm.set_query("area_region", () => ({ filters: { level: "Region", active: 1 } }));
+		frm.set_query("area_zones", () => ({
+			query: "oan_campaigns.areas.zone_query",
+			filters: { region: frm.doc.area_region || "" },
+		}));
+		frm.set_query("area_woredas", () => ({
+			query: "oan_campaigns.areas.woreda_query",
+			filters: {
+				region: frm.doc.area_region || "",
+				zones: (frm.doc.area_zones || []).map((r) => r.zone),
+			},
+		}));
+	},
+
+	sync_areas(frm) {
+		frappe
+			.xcall("oan_campaigns.areas.sync_now")
+			.then(() => frappe.show_alert({ message: __("Area sync started"), indicator: "blue" }));
+	},
+
+	render_area_sync(frm) {
+		frm.toggle_display("sync_areas", frappe.user_roles.includes("Campaign Manager"));
+		frappe.xcall("oan_campaigns.areas.last_sync").then((r) => {
+			const when = r && r.synced_on ? frappe.datetime.str_to_user(r.synced_on) : __("never");
+			frm.get_field("area_sync_info").$wrapper.html(
+				`<p class="text-muted small">${__("Areas last synced from Master Data")}: ${frappe.utils.escape_html(when)}</p>`
+			);
+		});
 	},
 
 	refresh(frm) {
 		frm.trigger("render_reject_reason");
+		frm.trigger("render_area_sync");
 		frm.trigger("add_life_cycle_buttons");
 		frm.trigger("update_counters");
 		frm.trigger("lock_when_not_editable");
