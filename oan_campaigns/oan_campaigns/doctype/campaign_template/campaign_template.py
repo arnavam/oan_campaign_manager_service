@@ -63,6 +63,18 @@ class CampaignTemplate(Document):
 		return self.name
 
 	@frappe.whitelist()
+	def reject(self):
+		"""Send a submitted template back to Draft (Campaign Approver); the maker edits it."""
+		if APPROVER not in frappe.get_roles():
+			frappe.throw(_("You need the role {0} to do this.").format(APPROVER), frappe.PermissionError)
+		self.reload()
+		if not self.submitted or self.approved:
+			frappe.throw(_("Only a submitted template can be rejected."))
+		self._clear_submission()
+		self._save_flagged()
+		return self.name
+
+	@frappe.whitelist()
 	def approve(self):
 		if APPROVER not in frappe.get_roles():
 			frappe.throw(_("You need the role {0} to do this.").format(APPROVER), frappe.PermissionError)

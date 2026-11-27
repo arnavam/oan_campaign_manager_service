@@ -379,3 +379,90 @@ class TestSettingsApi(ApiTestBase):
 		doc = frappe.get_single("OAN Campaigns Settings")
 		self.assertEqual(doc.get_password("event_token"), "test-event-token-not-real")
 		frappe.clear_document_cache("OAN Campaigns Settings", "OAN Campaigns Settings")
+
+
+class TestHomeApi(ApiTestBase):
+	"""Area filters, status counts and pick counts on the list; the Home analytics; template reject."""
+
+	def setUp(self):
+		super().setUp()
+		from oan_campaigns import areas
+		from oan_campaigns.tests.test_areas import FakeSource, tree
+
+		frappe.set_user("Administrator")
+		areas.sync(FakeSource(tree()))
+		patcher = mock.patch.object(frappe, "enqueue")
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def _campaign(self, name, zones=(), woredas=()):
+		from oan_campaigns.tests.test_campaigns import MAKER as maker
+
+		as_user(maker)
+		return new_campaign(
+			campaign_name=name,
+			area_zones=list(zones),
+			area_woredas=list(woredas),
+		)["name"]
+
+	def test_list_area_filters_status_counts_and_pick_counts(self):
+		from oan_campaigns.tests.test_areas import R1, R2, W1, W4, Z1
+
+		one = self._campaign("Area one", zones=[Z1])
+		two = self._campaign("Area two", woredas=[W4])
+		ok(campaigns.submit_campaign(name=two))
+		as_user(VIEWER)
+		data = ok(campaigns.list_campaigns(region=R1))
+		self.assertEqual([c["name"] for c in data["campaigns"]], [one])
+		self.assertEqual((data["campaigns"][0]["zones"], data["campaigns"][0]["woredas"]), (1, 0))
+		self.assertEqual(ok(campaigns.list_campaigns(woredas=W1))["campaigns"][0]["name"], one)
+		both = ok(campaigns.list_campaigns(search="Area", status="Submitted"))
+		self.assertEqual([c["name"] for c in both["campaigns"]], [two])
+		# The chips count every status inside the other filters.
+		self.assertEqual((both["status_counts"]["Draft"], both["status_counts"]["Submitted"]), (1, 1))
+		self.assertEqual(ok(campaigns.list_campaigns(region=R2, status="Draft"))["campaigns"], [])
+		self.assertEqual(ok(campaigns.list_campaigns(woredas="XT999999"))["campaigns"], [])
+
+	def test_overview_sums_the_filtered_rows(self):
+		from oan_campaigns.rest.v1 import overview
+		from oan_campaigns.tests.test_areas import R1, W1, Z1
+
+		name = self._campaign("Overview one", zones=[Z1])
+		frappe.set_user("Administrator")
+		rows = frappe.get_all("Campaign Woreda", filters={"campaign": name}, pluck="name")
+		self.assertEqual(len(rows), 2)
+		for row, numbers in zip(
+			rows,
+			(
+				{"targeted": 10, "queued": 8, "failed": 2, "linked": 3},
+				{"targeted": 5, "queued": 4, "retried_messages": 1, "retry_attempts": 2},
+			),
+			strict=True,
+		):
+			frappe.db.set_value("Campaign Woreda", row, numbers)
+		as_user(VIEWER)
+		data = ok(overview.get_overview(region=R1))
+		self.assertEqual(data["campaigns"], 1)
+		self.assertEqual((data["breakdown"]["targeted"], data["breakdown"]["queued"]), (15, 12))
+		self.assertEqual(data["kpis"]["failure_rate"], round(2 / 12, 4))
+		self.assertEqual(data["kpis"]["new_bot_links"], 3)
+		self.assertEqual(
+			data["retries"], {"messages_retried": 1, "retried_share": round(1 / 12, 4), "total_attempts": 2}
+		)
+		self.assertEqual(data["kpis"]["active_campaigns"], 0)
+		only_one = ok(overview.get_overview(woredas=W1))
+		self.assertIn(only_one["breakdown"]["targeted"], (10, 5))
+		self.assertEqual(ok(overview.get_overview(region="XT77"))["campaigns"], 0)
+		with keep_transaction():
+			refused(overview.get_overview(region=R1, status="Bogus"))
+
+	def test_template_reject_returns_to_draft(self):
+		as_user(MAKER)
+		ok(templates.create_template(template_name="Reject me", language="English", text="Hi {bot_link}"))
+		ok(templates.submit_template(name="Reject me"))
+		with keep_transaction():
+			refused(templates.reject_template(name="Reject me"), "PERMISSION_DENIED")
+		as_user(CHECKER)
+		self.assertEqual(ok(templates.reject_template(name="Reject me"))["template"]["status"], "Draft")
+		with keep_transaction():
+			refused(templates.reject_template(name="Reject me"))  # a draft cannot be rejected

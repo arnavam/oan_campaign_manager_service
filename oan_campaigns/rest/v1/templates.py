@@ -11,6 +11,7 @@ text of a template makes it a Draft again (it needs a new approval).
     DELETE /api/v1/campaign-templates/<name>          delete one no campaign uses
     POST   /api/v1/campaign-templates/<name>/submit   Draft to Submitted (Campaign Manager)
     POST   /api/v1/campaign-templates/<name>/approve  to Approved (Campaign Approver)
+    POST   /api/v1/campaign-templates/<name>/reject   Submitted back to Draft (Campaign Approver)
 """
 
 from __future__ import annotations
@@ -242,3 +243,15 @@ def approve_template(**kwargs):
 	doc.approve()
 	doc.reload()
 	return success_response(data={"template": _record(doc)}, message=_("Template approved"))
+
+
+@route("/campaign-templates/<name>/reject", methods=("POST",), summary="Reject a template", tier=TIER_WRITE)
+@handle_api_errors
+@require_role([APPROVER])
+@validate_request(TemplateRef)
+@api_doc(summary="Reject a template", description="A submitted template goes back to Draft.", tags=TAGS)
+def reject_template(**kwargs):
+	doc = _get(kwargs["name"])
+	doc.reject()
+	doc.reload()
+	return success_response(data={"template": _record(doc)}, message=_("Template sent back to draft"))

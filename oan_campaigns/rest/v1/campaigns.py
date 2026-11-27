@@ -137,6 +137,9 @@ class ListCampaigns(PageParams, Body):
 	audience: Literal["Farmers", "Staff", "Participants"] | None = None
 	sponsor: Text | None = Field(None, max_length=140)
 	mine: bool = Field(False, description="Only campaigns the caller made")
+	region: Text | None = Field(None, max_length=32, description="Campaigns with a woreda in this region")
+	zones: Text | None = Field(None, description="Zone codes, comma separated")
+	woredas: Text | None = Field(None, description="Woreda codes, comma separated")
 
 
 class StatisticsQuery(Body):
@@ -288,7 +291,7 @@ def _detail(doc) -> dict:
 	}
 
 
-def _summary(row, totals: dict) -> dict:
+def _summary(row, totals: dict, picks: dict | None = None) -> dict:
 	return {
 		"name": row.name,
 		"campaign_name": row.campaign_name,
@@ -300,6 +303,8 @@ def _summary(row, totals: dict) -> dict:
 		"start_time": iso(row.start_time),
 		"modified": iso(row.modified),
 		"totals": totals,
+		"zones": (picks or {}).get("zones", 0),
+		"woredas": (picks or {}).get("woredas", 0),
 	}
 
 
@@ -356,23 +361,21 @@ def _move(name: str, method: str, *args) -> dict:
 )
 def list_campaigns(**kwargs):
 	query = ListCampaigns(**kwargs)
-	filters: dict = {}
-	statuses = [s.strip() for s in (query.status or "").split(",") if s.strip()]
-	unknown = [s for s in statuses if s not in STATUSES]
-	if unknown:
-		frappe.throw(_("Unknown status: {0}.").format(", ".join(unknown)))
+	filters, or_filters = campaign_filters(query)
+	if filters is None:
+		return success_response(
+			data={"campaigns": [], "status_counts": dict.fromkeys(STATUSES, 0)},
+			message=_("Campaigns retrieved"),
+			pagination=page_meta(0, query.page, query.page_size),
+		)
+	statuses = _statuses(query.status)
+	# The chips count every status inside the other filters.
+	counts = dict.fromkeys(STATUSES, 0)
+	for status in frappe.get_list(DOCTYPE, filters=filters, or_filters=or_filters, pluck="status"):
+		counts[status] = counts.get(status, 0) + 1
 	if statuses:
 		filters["status"] = ["in", statuses]
-	for field in ("purpose", "audience", "sponsor"):
-		if getattr(query, field):
-			filters[field] = getattr(query, field)
-	if query.mine:
-		filters["maker"] = frappe.session.user
-	or_filters = None
-	if query.search:
-		like = f"%{query.search}%"
-		or_filters = {"campaign_name": ["like", like], "name": ["like", like]}
-	total = len(frappe.get_list(DOCTYPE, filters=filters, or_filters=or_filters, pluck="name"))
+	total = sum(counts[s] for s in statuses) if statuses else sum(counts.values())
 	rows = frappe.get_list(
 		DOCTYPE,
 		filters=filters,
@@ -392,18 +395,75 @@ def list_campaigns(**kwargs):
 		start=query.start,
 		page_length=query.page_size,
 	)
-	totals = {r.name: dict.fromkeys(TOTALS, 0) for r in rows}
+	names = [r.name for r in rows]
+	totals = {name: dict.fromkeys(TOTALS, 0) for name in names}
+	picks = {name: {"zones": 0, "woredas": 0} for name in names}
 	if rows:
 		for w in frappe.get_all(
-			WOREDA_ROW, filters={"campaign": ["in", list(totals)]}, fields=["campaign", *TOTALS]
+			WOREDA_ROW, filters={"campaign": ["in", names]}, fields=["campaign", *TOTALS]
 		):
 			for field in TOTALS:
 				totals[w.campaign][field] += cint(w.get(field))
+		for child, key in (("Campaign Area Zone", "zones"), ("Campaign Area Woreda", "woredas")):
+			for parent in frappe.get_all(
+				child, filters={"parenttype": DOCTYPE, "parent": ["in", names]}, pluck="parent"
+			):
+				picks[parent][key] += 1
 	return success_response(
-		data={"campaigns": [_summary(r, totals[r.name]) for r in rows]},
+		data={
+			"campaigns": [_summary(r, totals[r.name], picks[r.name]) for r in rows],
+			"status_counts": counts,
+		},
 		message=_("Campaigns retrieved"),
 		pagination=page_meta(total, query.page, query.page_size),
 	)
+
+
+def _statuses(value: str | None) -> list[str]:
+	statuses = [s.strip() for s in (value or "").split(",") if s.strip()]
+	unknown = [s for s in statuses if s not in STATUSES]
+	if unknown:
+		frappe.throw(_("Unknown status: {0}.").format(", ".join(unknown)))
+	return statuses
+
+
+def _codes(value: str | None) -> list[str]:
+	return [c.strip() for c in (value or "").split(",") if c.strip()]
+
+
+def area_campaigns(region=None, zones=None, woredas=None) -> set[str] | None:
+	"""Campaigns with a woreda of the plan inside the area filters, or None with no area filter.
+	The narrowest filter given wins: woredas, else zones, else the region."""
+	zones, woredas = _codes(zones), _codes(woredas)
+	if woredas:
+		where = {"woreda_code": ["in", woredas]}
+	elif zones:
+		where = {"zone": ["in", zones]}
+	elif region:
+		where = {"region": region}
+	else:
+		return None
+	return set(frappe.get_all(WOREDA_ROW, filters=where, pluck="campaign"))
+
+
+def campaign_filters(query) -> tuple[dict | None, dict | None]:
+	"""Filters for the Home list and analytics, except status. None: nothing can match."""
+	filters: dict = {}
+	for field in ("purpose", "audience", "sponsor"):
+		if getattr(query, field, None):
+			filters[field] = getattr(query, field)
+	if getattr(query, "mine", False):
+		filters["maker"] = frappe.session.user
+	in_area = area_campaigns(query.region, query.zones, query.woredas)
+	if in_area is not None:
+		if not in_area:
+			return None, None
+		filters["name"] = ["in", sorted(in_area)]
+	or_filters = None
+	if query.search:
+		like = f"%{query.search}%"
+		or_filters = {"campaign_name": ["like", like], "name": ["like", like]}
+	return filters, or_filters
 
 
 @route("/campaigns", methods=("POST",), status=201, summary="Create a campaign", tier=TIER_WRITE)

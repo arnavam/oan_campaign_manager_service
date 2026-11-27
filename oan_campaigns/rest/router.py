@@ -9,6 +9,7 @@ from oan_auth_service.api.router import NAMESPACE, make_route_registrar
 
 MODULES = [
 	"oan_campaigns.rest.v1.campaigns",
+	"oan_campaigns.rest.v1.overview",
 	"oan_campaigns.rest.v1.templates",
 	"oan_campaigns.rest.v1.reference",
 	"oan_campaigns.rest.v1.usage",
