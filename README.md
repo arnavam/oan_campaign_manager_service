@@ -250,8 +250,9 @@ The tests run on a throw-away Frappe bench in Docker (Frappe v16.56.0, Python 3.
 MariaDB 11.8, Redis) with `oan_auth_service` and the connector installed. No ports are published and the stack
 is removed when the run ends. It builds a bench from scratch, so it takes several minutes.
 
-Clone the connector and `oan_auth_service` as plain clones (not git worktrees; `bench get-app
---soft-link` fails on a worktree checkout) next to this repository, then run from this repository:
+Clone the connector and `oan_auth_service` as plain clones next to this repository (not git
+worktrees: `bench get-app --soft-link` fails on a worktree checkout), then run from this
+repository:
 
 ```
 gh repo clone dineshriyer/oan_messaging_connector ../oan_messaging_connector
