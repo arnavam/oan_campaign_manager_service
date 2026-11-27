@@ -59,7 +59,14 @@ def new_campaign(**values):
 	return ok(campaigns.create_campaign(**body))["campaign"]
 
 
-class TestRoutes(CampaignTestBase):
+class ApiTestBase(CampaignTestBase):
+	def setUp(self):
+		# Each request starts with a fresh response. In a test run it is shared, and an earlier
+		# file download (a CSV export) would make the error handler pass raw results through.
+		frappe.local.response = frappe._dict()
+
+
+class TestRoutes(ApiTestBase):
 	def test_every_route_is_declared_with_its_scheme(self):
 		router.ensure_routes_registered()
 		declared = {
@@ -119,7 +126,7 @@ class TestRoutes(CampaignTestBase):
 		self.assertEqual(ok(reference.get_health())["status"], "healthy")
 
 
-class TestCampaignApi(CampaignTestBase):
+class TestCampaignApi(ApiTestBase):
 	def test_roles_for_create(self):
 		as_user(MAKER)
 		self.assertEqual(new_campaign()["status"], "Draft")
@@ -253,10 +260,10 @@ class TestCampaignApi(CampaignTestBase):
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response.mimetype, "image/png")
 		self.assertTrue(response.get_data().startswith(b"\x89PNG"))
+		frappe.local.response = frappe._dict()
 		with keep_transaction():
-			missing = campaigns.download_qr(name="CAMP-99999", kind="png")
-		self.assertEqual(missing.mimetype, "application/json")
-		self.assertGreaterEqual(missing.status_code, 400)
+			missing = refused(campaigns.download_qr(name="CAMP-99999", kind="png"))
+		self.assertEqual(missing["code"], "NOT_FOUND")
 
 	def test_statistics_answer_for_a_draft(self):
 		as_user(MAKER)
@@ -267,7 +274,7 @@ class TestCampaignApi(CampaignTestBase):
 		self.assertTrue(data["show_linked"])
 
 
-class TestTemplateApi(CampaignTestBase):
+class TestTemplateApi(ApiTestBase):
 	def test_draft_submit_approve_and_edit_again(self):
 		as_user(MAKER)
 		made = ok(
@@ -297,7 +304,7 @@ class TestTemplateApi(CampaignTestBase):
 			)
 
 
-class TestReferenceApi(CampaignTestBase):
+class TestReferenceApi(ApiTestBase):
 	def test_count_fills_the_link(self):
 		as_user(VIEWER)
 		data = ok(reference.count_message(text="Join {bot_link}", bot_link=BOT))
@@ -332,7 +339,7 @@ class TestReferenceApi(CampaignTestBase):
 		enqueue.assert_called_once()
 
 
-class TestUsageApi(CampaignTestBase):
+class TestUsageApi(ApiTestBase):
 	def test_rows_monthly_and_totals(self):
 		as_user(MAKER)
 		name = new_campaign()["name"]
@@ -356,7 +363,7 @@ class TestUsageApi(CampaignTestBase):
 		self.assertEqual(data["rows"][0]["campaign_name"], "API invitation")
 
 
-class TestSettingsApi(CampaignTestBase):
+class TestSettingsApi(ApiTestBase):
 	def test_only_system_manager_and_secrets_write_only(self):
 		for user in (MAKER, CHECKER, VIEWER):
 			as_user(user)

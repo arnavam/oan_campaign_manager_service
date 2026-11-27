@@ -24,7 +24,6 @@ screens.
 from __future__ import annotations
 
 import datetime as dt
-import json
 from typing import Literal
 
 import frappe
@@ -577,13 +576,6 @@ def get_qr(name: str):
 	return success_response(data=qr.qr_preview(name), message=_("QR code"))
 
 
-@handle_api_errors
-@require_role(READ_ROLES)
-@validate_request(QrDownload)
-def _qr_file(name: str, kind: str):
-	return {"data": {"bytes": qr.make(qr.campaign_link(_get(name).name), kind)}}
-
-
 @route(
 	"/campaigns/<name>/qr/download",
 	methods=("GET",),
@@ -591,13 +583,19 @@ def _qr_file(name: str, kind: str):
 	tier=TIER_READ,
 	response_types=("image/png", "image/svg+xml"),
 )
+@handle_api_errors
+@require_role(READ_ROLES)
+@validate_request(QrDownload)
+@api_doc(
+	summary="Download the QR code",
+	description="The QR code of the tagged bot link as a PNG or SVG file. Errors answer in the "
+	+ "usual JSON envelope.",
+	tags=TAGS,
+)
 def download_qr(name: str, kind: str = "png"):
-	"""The QR code as a file. Errors answer in the usual JSON envelope."""
-	result = _qr_file(name=name, kind=kind)
-	if result.get("status") == "error":
-		status = frappe.local.response.pop("http_status_code", None) or 400
-		return Response(json.dumps(result, default=str), status=status, content_type="application/json")
-	kind = kind if kind in qr.KINDS else "png"
-	response = Response(result["data"]["bytes"], status=200, content_type=qr.KINDS[kind])
+	content = qr.make(qr.campaign_link(_get(name).name), kind)
+	# Marks the answer as a file, so the error handler passes it on unchanged.
+	frappe.local.response["type"] = "download"
+	response = Response(content, status=200, content_type=qr.KINDS[kind])
 	response.headers["Content-Disposition"] = f'attachment; filename="{name}-qr.{kind}"'
 	return response
