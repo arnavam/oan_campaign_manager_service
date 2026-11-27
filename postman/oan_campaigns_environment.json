@@ -1,0 +1,36 @@
+{
+  "id": "7a1e3b90-2c4d-4f68-8b5a-91d2c0e4f6a8",
+  "name": "OAN Campaigns (example)",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "https://campaigns.example.invalid",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "campaign",
+      "value": "CAMP-00001",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "template",
+      "value": "Invitation EN, test",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "woreda_code",
+      "value": "ET000000",
+      "type": "default",
+      "enabled": true
+    }
+  ]
+}
