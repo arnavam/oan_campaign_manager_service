@@ -133,3 +133,33 @@ jobs:
       - name: Run the app tests
         working-directory: frappe-bench
         run: bench --site test.example.invalid run-tests --app oan_campaigns
+
+      # The API spec and the Postman collection are generated from the routes. They must be
+      # committed as generated, so the contract cannot drift from the code.
+      - name: Generate the API spec and the Postman collection
+        if: matrix.db == 'mariadb'
+        working-directory: frappe-bench
+        run: |
+          ./env/bin/python apps/oan_campaigns/openapi/generate_openapi_spec.py
+          ./env/bin/python apps/oan_campaigns/postman/generate_postman_collection.py
+
+      - name: Keep the generated files
+        if: always() && matrix.db == 'mariadb'
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-api-files
+          path: |
+            frappe-bench/apps/oan_campaigns/openapi/*.yaml
+            frappe-bench/apps/oan_campaigns/postman/*.json
+          if-no-files-found: ignore
+
+      - name: Check the generated files are committed
+        if: matrix.db == 'mariadb'
+        working-directory: frappe-bench/apps/oan_campaigns
+        run: |
+          changes="$(git status --porcelain -- openapi postman)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::The API spec or the Postman collection is out of date. Regenerate them (see openapi/ and postman/) and commit the result."
+            exit 1
+          fi
