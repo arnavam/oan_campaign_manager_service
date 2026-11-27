@@ -349,7 +349,7 @@ def parts_used_today(campaign: str, local_now: datetime, zone: ZoneInfo) -> int:
 	since = midnight.astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None)
 	used = frappe.db.sql(
 		"""select coalesce(sum(sms_parts), 0) from `tabCampaign Recipient`
-		where campaign = %s and ifnull(oan_message, '') != '' and queued_at >= %s""",
+		where campaign = %s and coalesce(oan_message, '') != '' and queued_at >= %s""",
 		(campaign, since),
 	)
 	return cint(used[0][0]) if used else 0

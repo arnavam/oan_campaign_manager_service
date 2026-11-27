@@ -7,8 +7,9 @@ app_license = "MIT"
 
 # Sending (outbox, retries, status polling) is done by the connector. This app builds the
 # campaign, the recipient list, the waves and the statistics. Sign-in is the shared Keycloak
-# sign-in of oan_auth_service, installed on the same site.
-required_apps = ["oan_messaging_connector"]
+# sign-in of oan_auth_service (JWT checks on the app's API), installed on the same site, the
+# same pair of apps the other OAN Frappe services require.
+required_apps = ["oan_auth_service", "oan_messaging_connector"]
 
 # Roles are created on install and kept on migrate.
 after_install = "oan_campaigns.setup.ensure_roles"

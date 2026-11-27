@@ -319,8 +319,8 @@ def daily(campaign: str, woreda_codes: list[str]) -> list[dict]:
 	rows = frappe.db.sql(
 		"""select r.queued_at, m.oan_status from `tabCampaign Recipient` r
 		left join `tabOAN Message` m on m.name = r.oan_message
-		where r.campaign = %(campaign)s and ifnull(r.oan_message, '') != ''
-		and (r.woreda_code in %(codes)s or (%(none)s = 1 and ifnull(r.woreda_code, '') = ''))""",
+		where r.campaign = %(campaign)s and coalesce(r.oan_message, '') != ''
+		and (r.woreda_code in %(codes)s or (%(none)s = 1 and coalesce(r.woreda_code, '') = ''))""",
 		{"campaign": campaign, "codes": tuple(codes) or ("",), "none": 1 if NO_WOREDA in woreda_codes else 0},
 		as_dict=True,
 	)
