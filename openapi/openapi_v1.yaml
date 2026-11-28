@@ -144,6 +144,31 @@ paths:
           default: false
           type: boolean
         description: Only campaigns the caller made
+      - name: region
+        in: query
+        required: false
+        schema:
+          maxLength: 32
+          type: string
+          default: null
+          nullable: true
+        description: Campaigns with a woreda in this region
+      - name: zones
+        in: query
+        required: false
+        schema:
+          type: string
+          default: null
+          nullable: true
+        description: Zone codes, comma separated
+      - name: woredas
+        in: query
+        required: false
+        schema:
+          type: string
+          default: null
+          nullable: true
+        description: Woreda codes, comma separated
       x-legacy-rpc-method: oan_campaigns.rest.v1.campaigns.list_campaigns
       x-gateway-tier: campaigns-read
       security:
@@ -1015,6 +1040,121 @@ paths:
       x-gateway-tier: campaigns-read
       security:
       - BearerAuth: []
+  /api/v1/campaign-statistics:
+    get:
+      tags:
+      - Campaigns
+      summary: Home analytics
+      description: 'For the campaigns and areas filtered on Home (the same filters as the list): active
+        campaigns (Running), SMS parts delivered this month, failure rate (failed / queued), new bot links
+        (invitation campaigns only), the delivery breakdown, retries, failures by gateway code and the
+        last 14 days of queued and delivered SMS. Area filters keep only the woredas inside them.'
+      operationId: get_api_v1_campaign_statistics
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: *id001
+        '400':
+          description: Validation or Bad Input Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '401':
+          description: Unauthorized / Authentication Required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '403':
+          description: Forbidden / Insufficient Role Scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '404':
+          description: Resource Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          maxLength: 140
+          type: string
+          default: null
+          nullable: true
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: null
+          nullable: true
+        description: One status or several, comma separated
+      - name: purpose
+        in: query
+        required: false
+        schema:
+          maxLength: 20
+          type: string
+          default: null
+          nullable: true
+      - name: audience
+        in: query
+        required: false
+        schema:
+          maxLength: 20
+          type: string
+          default: null
+          nullable: true
+      - name: sponsor
+        in: query
+        required: false
+        schema:
+          maxLength: 140
+          type: string
+          default: null
+          nullable: true
+      - name: region
+        in: query
+        required: false
+        schema:
+          maxLength: 32
+          type: string
+          default: null
+          nullable: true
+      - name: zones
+        in: query
+        required: false
+        schema:
+          type: string
+          default: null
+          nullable: true
+        description: Zone codes, comma separated
+      - name: woredas
+        in: query
+        required: false
+        schema:
+          type: string
+          default: null
+          nullable: true
+        description: Woreda codes, comma separated
+      x-legacy-rpc-method: oan_campaigns.rest.v1.overview.get_overview
+      x-gateway-tier: campaigns-read
+      security:
+      - BearerAuth: []
   /api/v1/campaign-templates:
     get:
       tags:
@@ -1433,6 +1573,60 @@ paths:
           type: string
         description: Name identifier
       x-legacy-rpc-method: oan_campaigns.rest.v1.templates.approve_template
+      x-gateway-tier: campaigns-write
+      security:
+      - BearerAuth: []
+  /api/v1/campaign-templates/{name}/reject:
+    post:
+      tags:
+      - Templates
+      summary: Reject a template
+      description: A submitted template goes back to Draft.
+      operationId: post_api_v1_campaign_templates_name_reject
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: *id001
+        '400':
+          description: Validation or Bad Input Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '401':
+          description: Unauthorized / Authentication Required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '403':
+          description: Forbidden / Insufficient Role Scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '404':
+          description: Resource Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Name identifier
+      x-legacy-rpc-method: oan_campaigns.rest.v1.templates.reject_template
       x-gateway-tier: campaigns-write
       security:
       - BearerAuth: []

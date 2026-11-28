@@ -69,6 +69,21 @@
                   "key": "mine",
                   "value": "",
                   "disabled": true
+                },
+                {
+                  "key": "region",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "zones",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "woredas",
+                  "value": "",
+                  "disabled": true
                 }
               ]
             },
@@ -387,6 +402,72 @@
           }
         },
         {
+          "name": "Home analytics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaign-statistics",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaign-statistics"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "purpose",
+                  "value": "Invitation",
+                  "disabled": false
+                },
+                {
+                  "key": "audience",
+                  "value": "Farmers",
+                  "disabled": false
+                },
+                {
+                  "key": "sponsor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "region",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "zones",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "woredas",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "For the campaigns and areas filtered on Home (the same filters as the list): active campaigns (Running), SMS parts delivered this month, failure rate (failed / queued), new bot links (invitation campaigns only), the delivery breakdown, retries, failures by gateway code and the last 14 days of queued and delivered SMS. Area filters keep only the woredas inside them."
+          }
+        },
+        {
           "name": "Health check",
           "request": {
             "method": "GET",
@@ -627,6 +708,20 @@
             ],
             "url": "{{base_url}}/api/v1/campaign-templates/{{template}}/approve",
             "description": "Approved once; it can then be picked."
+          }
+        },
+        {
+          "name": "Reject a template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates/{{template}}/reject",
+            "description": "A submitted template goes back to Draft."
           }
         }
       ]
