@@ -1,0 +1,144 @@
+# Defaults for OAN Campaigns. Everything about the Frappe site sits under `frappe`, the values of
+# the frappe chart this one depends on. Per-environment values live in
+# helm/environments/<env>/oan-campaigns-service.yaml.
+#
+# Set at install, not here:
+# - frappe.image.tag: the build's tag (ci/deploy-helm.sh)
+# Set per environment: global.baseDomain, frappe.image.repository, frappe.dbHost,
+# frappe.jobs.createSite.siteName, the hosts in campaignsSettings and messagingSettings.
+#
+# Secrets the chart generates once and keeps across upgrades (templates/secrets.yaml):
+# - oan-campaigns-admin (key `password`): Frappe Administrator password
+# - oan-campaigns-jwt (key `jwt_v1.pem`): RSA private key that signs access tokens
+# Secrets created outside Git, in the release namespace (docs/operations/deploy.md):
+# - oan-frappe-common-db (key `password`): the database root password the create-site job uses
+# - oan-campaigns-secrets (keys `keycloak_client_secret`, `master_data_token`, `event_token`),
+#   each optional: a missing key keeps the database value
+# - oan-campaigns-messaging (key `token`): the OAN Messaging caller token. Optional.
+# - oan-campaigns-sentry (key `dsn`): Sentry DSN. Optional.
+
+secrets:
+  admin:
+    create: true
+    name: oan-campaigns-admin
+  jwt:
+    create: true
+    name: oan-campaigns-jwt
+
+global:
+  # Domain of the environment; hosts in the settings below are built from it (tpl).
+  baseDomain: ""
+
+# Fields of `OAN Campaigns Settings`, written into the DB by the site-settings Job on every install
+# and upgrade (oan_campaigns.site_settings.sync). Field names are the DocType's; values are
+# templates. Empty values are skipped, so the DB keeps what it has. Secrets never go here.
+campaignsSettings:
+  beneficiary_base_url: ""
+  da_base_url: ""
+  keycloak_token_url: "https://keycloak.{{ .Values.global.baseDomain }}/realms/staff/protocol/openid-connect/token"
+  keycloak_client_id: ""
+  master_data_url: ""
+  bot_services_url: ""
+  bot_link: ""
+  time_zone: Africa/Addis_Ababa
+
+# Secret with the campaigns secrets (keys keycloak_client_secret, master_data_token, event_token),
+# each optional. Empty name: no secrets from Kubernetes.
+campaignsSecret:
+  name: oan-campaigns-secrets
+
+# Fields of `OAN Messaging Settings` (the connector), written by the same Job.
+messagingSettings:
+  enabled: 1
+  base_url: "https://oan-messaging.{{ .Values.global.baseDomain }}"
+
+# Secret with the OAN Messaging caller token (key `token`). Empty name: none from Kubernetes.
+messagingSecret:
+  name: oan-campaigns-messaging
+
+siteSettingsJob:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  # Runs of the sync, 30 seconds apart, while the site-config job migrates.
+  attempts: 20
+
+frappe:
+  image:
+    # Set per environment.
+    repository: ""
+    tag: ""
+
+  # PostgreSQL runs outside the chart (the shared oan-frappe-common release in the OAN clusters).
+  dbHost: ""
+  dbPort: 5432
+  dbExistingSecret: oan-frappe-common-db
+  dbExistingSecretPasswordKey: password
+  postgresql-sts:
+    enabled: false
+
+  siteConfig:
+    enabled: true
+    values:
+      jwt_current_kid: v1
+      jwt_private_keys:
+        v1: keys/jwt_v1.pem
+    files:
+    # oan_auth_service refuses every login without it.
+    - path: keys/jwt_v1.pem
+      secretName: oan-campaigns-jwt
+      secretKey: jwt_v1.pem
+
+  # FRAPPE_STREAM_LOGGING sends frappe.logger output to stdout for the cluster log collector.
+  nginx:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+  worker:
+    gunicorn:
+      envVars: &frappeEnv
+      - name: FRAPPE_STREAM_LOGGING
+        value: "1"
+      - name: FRAPPE_SENTRY_DSN
+        valueFrom:
+          secretKeyRef:
+            name: oan-campaigns-sentry
+            key: dsn
+            optional: true
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+    default:
+      envVars: *frappeEnv
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+    # The connector's dispatch and polling jobs run on the short queue.
+    short:
+      envVars: *frappeEnv
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+    # Area sync and the people estimate run on the long queue.
+    long:
+      envVars: *frappeEnv
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+    # The waves job (every minute) and the statistics roll-up (every 15 minutes) need it.
+    scheduler:
+      envVars: *frappeEnv
+  socketio:
+    envVars: *frappeEnv
+
+  jobs:
+    createSite:
+      adminExistingSecret: oan-campaigns-admin
+      installApps:
+      - oan_auth_service
+      - oan_messaging_connector
+      - oan_campaigns

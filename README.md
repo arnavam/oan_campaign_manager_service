@@ -239,6 +239,14 @@ queue must be running: `bench --site <site> enable-scheduler` and
 `required_apps` in `hooks.py` names `oan_auth_service` and the connector, so Frappe refuses
 to install this app on a site that does not have them.
 
+## Deploy
+
+The image build, the Helm chart (`helm/oan-campaigns-service`), the gateway routes (`apisix/`) and
+the Jenkins pipeline are described in `docs/operations/deploy.md`, with the values and Secrets to
+set before the first deploy. **Gateway failure details need this repository's connector**: the
+statistics' failures by gateway code read `oan_failure_code` and `oan_provider_status`, which the
+shared copy of the connector does not have yet.
+
 ## Tests
 
 GitHub Actions also runs these tests on every pull request (`.github/workflows/tests.yml`),

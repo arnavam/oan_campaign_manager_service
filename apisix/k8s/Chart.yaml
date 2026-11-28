@@ -1,0 +1,8 @@
+apiVersion: v2
+name: oan-campaigns-gateway
+description: APISIX Ingress Controller routes of the OAN Campaigns API, generated from
+  openapi/openapi_v1.public.yaml (openapi/generate_openapi_spec.py). Values per environment in
+  helm/environments/<env>/oan-campaigns-gateway.yaml.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

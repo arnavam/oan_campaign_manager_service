@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Writes openapi_v1.yaml (internal: Frappe paths) and openapi_v1.public.yaml (the contract,
-`/v1/...` behind the gateway) from the routes the app declares.
+"""Writes openapi_v1.yaml (internal: Frappe paths), openapi_v1.public.yaml (the contract,
+`/v1/...` behind the gateway) and the APISIX gateway config (apisix/) from the routes the app
+declares.
 
 Uses the generator shared by the OAN Frappe services (`oan_auth_service.openapi_generator`):
 every route's path, methods, scheme and tier come from `@rest`, the request from
@@ -21,10 +22,12 @@ from oan_auth_service.openapi_generator import generate_spec_and_gateway
 HERE = Path(__file__).resolve().parent
 
 # Gateway throttling tiers, per route (`tier=` on `@rest`). Requests per minute and hour.
+# Counted on each gateway node (`local`); switch to `redis` with APISIX_REDIS_HOST/PORT set when
+# generating, to count across nodes.
 TIERS = {
-	"public-reference": {"minute": 60, "hour": 1000, "limit_by": "ip"},
-	"campaigns-read": {"minute": 300, "hour": 10000, "limit_by": "consumer"},
-	"campaigns-write": {"minute": 60, "hour": 1000, "limit_by": "consumer"},
+	"public-reference": {"minute": 60, "hour": 1000, "limit_by": "ip", "policy": "local"},
+	"campaigns-read": {"minute": 300, "hour": 10000, "limit_by": "consumer", "policy": "local"},
+	"campaigns-write": {"minute": 60, "hour": 1000, "limit_by": "consumer", "policy": "local"},
 }
 
 DESCRIPTION = (
@@ -56,8 +59,11 @@ def main() -> None:
 		gateway_dir=HERE.parent / "apisix",
 		servers=[{"url": "https://campaigns.example.invalid", "description": "A bench site (Frappe paths)"}],
 		public_servers=[{"url": "https://gateway.example.invalid", "description": "The OAN API gateway"}],
-		# The gateway files come with the deployment files; the specs alone here.
-		gateway=False,
+		# apisix/adc.yaml (adc sync) and apisix/k8s/templates (APISIX Ingress Controller chart).
+		gateway=True,
+		# The portal reaches the backend inside the cluster and signs in through IAM, so the
+		# public gateway carries only this app's routes, not oan_auth_service's login routes.
+		gateway_options={"with_auth_routes": False},
 		tags=[
 			{"name": "Campaigns", "description": "Home, editor, approval, life cycle, statistics, QR"},
 			{"name": "Templates", "description": "Saved texts and their approval"},

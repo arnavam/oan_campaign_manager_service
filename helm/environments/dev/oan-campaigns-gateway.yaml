@@ -1,0 +1,41 @@
+# Values for the oan-campaigns-gateway chart (apisix/k8s) in the dev environment.
+# Installed by ci/deploy-gateway.sh. The routes are generated from the API spec; see
+# docs/operations/deploy.md. Fill in: every value marked "Fill in".
+
+ingressClassName: apisix
+
+# Fill in: the public host of the campaigns API on the gateway.
+hosts:
+  - campaigns-service.dev.example.invalid
+
+# Frappe site name, sent as Host because Frappe picks the site from it. Must equal
+# frappe.jobs.createSite.siteName in oan-campaigns-service.yaml.
+siteName: campaigns-service.dev.example.invalid
+
+# APISIX and Frappe in one cluster: the Frappe gunicorn Service of the release, port 8000.
+# For a gateway in another cluster, list the app nodes in externalHosts and use their node port.
+web:
+  serviceName: campaigns-frappe-gunicorn
+  externalHosts: []
+  port: 8000
+  healthCheck:
+    active:
+      type: http
+      httpPath: /api/v1/campaigns/health
+      host: campaigns-service.dev.example.invalid
+      timeout: 3
+      healthy:
+        interval: 5s
+        successes: 2
+        httpCodes: [200]
+      unhealthy:
+        interval: 5s
+        httpFailures: 3
+        tcpFailures: 3
+        timeout: 3
+        httpCodes: [500, 502, 503, 504]
+
+# Fill in: the portal's public origin. The portal calls the API from its own server, so browsers
+# need no CORS here; keep this narrow.
+corsOriginRegexes:
+  - https://campaigns\.dev\.example\.invalid
