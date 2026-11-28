@@ -172,6 +172,12 @@ class TestCampaignApi(ApiTestBase):
 		self.assertFalse(view["actions"]["cannot_approve_own"])
 		approved = ok(campaigns.approve_campaign(name=name))["campaign"]
 		self.assertEqual((approved["status"], approved["workflow"]["approver"]), ("Approved", CHECKER))
+		row = next(
+			c
+			for c in ok(campaigns.list_campaigns(search="API invitation 2"))["campaigns"]
+			if c["name"] == name
+		)
+		self.assertIsNotNone(row["approved_on"])
 
 		with keep_transaction():
 			refused(campaigns.pause_campaign(name=name))  # only a Running campaign pauses

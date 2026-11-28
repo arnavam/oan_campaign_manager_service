@@ -301,6 +301,8 @@ def _summary(row, totals: dict, picks: dict | None = None) -> dict:
 		"sponsor": row.sponsor,
 		"maker": row.maker,
 		"start_time": iso(row.start_time),
+		# A campaign without a start time starts at the first wave run after approval.
+		"approved_on": iso(row.get("approved_on")),
 		"modified": iso(row.modified),
 		"totals": totals,
 		"zones": (picks or {}).get("zones", 0),
@@ -389,6 +391,7 @@ def list_campaigns(**kwargs):
 			"sponsor",
 			"maker",
 			"start_time",
+			"approved_on",
 			"modified",
 		],
 		order_by="modified desc",
