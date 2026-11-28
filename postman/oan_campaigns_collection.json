@@ -1,0 +1,925 @@
+{
+  "info": {
+    "_postman_id": "5f2d6c1e-8a43-4b7e-9c1d-0e6a4b2f7d31",
+    "name": "OAN Campaigns API",
+    "description": "API of the OAN Campaigns app for the Campaign Manager portal: campaigns (draft, approval by a different person, waves, pause and cancel), saved texts, areas, statistics by area, usage per client and month, QR codes and settings. Sign-in is the shared OAN sign-in (oan_auth_service): send its access token as `Authorization: Bearer`. Every answer uses the shared envelope (`status`, `message`, `data`, `meta`; errors add `code` and `details`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Campaigns",
+      "item": [
+        {
+          "name": "List campaigns",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaigns",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaigns"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "purpose",
+                  "value": "Invitation",
+                  "disabled": false
+                },
+                {
+                  "key": "audience",
+                  "value": "Farmers",
+                  "disabled": false
+                },
+                {
+                  "key": "sponsor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "mine",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "region",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "zones",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "woredas",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The Home list: newest change first. `search` matches the campaign name or id; `status` takes one status or several, comma separated. Each row carries the campaign's delivery totals from the last statistics roll-up."
+          }
+        },
+        {
+          "name": "Create a campaign",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campaign_name\": \"Kebele invitation, test\",\n  \"purpose\": \"Invitation\",\n  \"audience\": \"Farmers\",\n  \"bot_link\": \"https://bot.example.invalid/start\",\n  \"max_parts\": 1,\n  \"message_en\": \"Join the OAN bot: {bot_link}\",\n  \"message_am\": \"ወደ OAN ቦት ይግቡ: {bot_link}\",\n  \"area_woredas\": [\n    \"{{woreda_code}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A new Draft made by the caller. Area picks expand to the wave plan."
+          }
+        },
+        {
+          "name": "Get a campaign",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}",
+            "description": "Everything the editor and the approval modal show: messages with their character and SMS part counts, area picks, the wave plan with estimated people, the size estimate, the workflow and what the caller may do now (`actions`)."
+          }
+        },
+        {
+          "name": "Save a campaign draft",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campaign_name\": \"Kebele invitation, test\",\n  \"purpose\": \"Invitation\",\n  \"audience\": \"Farmers\",\n  \"bot_link\": \"https://bot.example.invalid/start\",\n  \"max_parts\": 1,\n  \"message_en\": \"Join the OAN bot: {bot_link}\",\n  \"message_am\": \"ወደ OAN ቦት ይግቡ: {bot_link}\",\n  \"area_woredas\": [\n    \"{{woreda_code}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Partial update; omitted fields stay. Used for auto-save too. A Submitted, Running, Paused, Completed or Cancelled campaign cannot be edited. Editing an Approved campaign returns it to Draft (it needs a new approval)."
+          }
+        },
+        {
+          "name": "Delete a draft",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}",
+            "description": "Only a Draft that was never submitted."
+          }
+        },
+        {
+          "name": "Duplicate a campaign",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/duplicate",
+            "description": "A new Draft with this campaign's messages."
+          }
+        },
+        {
+          "name": "Submit for approval",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/submit",
+            "description": "Draft or Rejected to Submitted. Refused if a message is empty, over the allowed SMS parts, or uses {bot_link} with no bot link."
+          }
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/approve",
+            "description": "Submitted to Approved. The maker cannot approve their own campaign."
+          }
+        },
+        {
+          "name": "Pause",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/pause",
+            "description": "Running to Paused: no new SMS are queued."
+          }
+        },
+        {
+          "name": "Resume",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/resume",
+            "description": "Paused to Running."
+          }
+        },
+        {
+          "name": "Cancel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/cancel",
+            "description": "Approved, Running or Paused to Cancelled."
+          }
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Please shorten the Amharic text.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Submitted to Rejected. The reason is shown to the maker."
+          }
+        },
+        {
+          "name": "Set the wave order",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/woreda-order",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codes\": [\n    \"{{woreda_code}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Woreda codes in the new order; woredas of the plan not named follow them."
+          }
+        },
+        {
+          "name": "Campaign statistics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaigns/{{campaign}}/statistics",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaigns",
+                "{{campaign}}",
+                "statistics"
+              ],
+              "query": [
+                {
+                  "key": "region",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "zones",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "woredas",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Delivery counts by woreda for the Region, Zones or Woredas chosen (the whole campaign when none), totals, failures by gateway code and provider status, and SMS queued and delivered per day. `linked` only on invitation campaigns."
+          }
+        },
+        {
+          "name": "QR code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaigns/{{campaign}}/qr",
+            "description": "The bot link tagged with the campaign's audience, and its QR code as SVG."
+          }
+        },
+        {
+          "name": "Download the QR code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaigns/{{campaign}}/qr/download",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaigns",
+                "{{campaign}}",
+                "qr",
+                "download"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The QR code of the tagged bot link as a PNG or SVG file. Errors answer in the usual JSON envelope."
+          }
+        },
+        {
+          "name": "Home analytics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaign-statistics",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaign-statistics"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "purpose",
+                  "value": "Invitation",
+                  "disabled": false
+                },
+                {
+                  "key": "audience",
+                  "value": "Farmers",
+                  "disabled": false
+                },
+                {
+                  "key": "sponsor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "region",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "zones",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "woredas",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "For the campaigns and areas filtered on Home (the same filters as the list): active campaigns (Running), SMS parts delivered this month, failure rate (failed / queued), new bot links (invitation campaigns only), the delivery breakdown, retries, failures by gateway code and the last 14 days of queued and delivered SMS. Area filters keep only the woredas inside them."
+          }
+        },
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/campaigns/health",
+            "description": "For uptime monitors; says nothing about any campaign."
+          }
+        },
+        {
+          "name": "Count a message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-messages/count",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Join the OAN bot: {bot_link}\",\n  \"bot_link\": \"https://bot.example.invalid/start\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Characters, encoding and SMS parts, counted as the message will be sent: with {bot_link} filled (a sample link when none is given)."
+          }
+        },
+        {
+          "name": "Preview both messages",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-messages/preview",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message_en\": \"Join the OAN bot: {bot_link}\",\n  \"message_am\": \"ወደ OAN ቦት ይግቡ: {bot_link}\",\n  \"bot_link\": \"https://bot.example.invalid/start\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Preview both messages"
+          }
+        },
+        {
+          "name": "Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-notifications",
+            "description": "For the bell, newest first, from the last 30 days: `waiting_for_approval` (Campaign Approvers: campaigns made by someone else), and for the maker `started_sending`, `campaign_paused` and `campaign_rejected`. Built from the campaigns' current state; nothing is stored."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Templates",
+      "item": [
+        {
+          "name": "List templates",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaign-templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaign-templates"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page_size",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "language",
+                  "value": "English",
+                  "disabled": false
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Newest change first. `status=Approved` with a `language` is the editor's saved-texts picker."
+          }
+        },
+        {
+          "name": "Create a template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"template_name\": \"Invitation EN, test\",\n  \"language\": \"English\",\n  \"text\": \"Join the OAN bot: {bot_link}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A new Draft template."
+          }
+        },
+        {
+          "name": "Get a template",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates/{{template}}",
+            "description": "Get a template"
+          }
+        },
+        {
+          "name": "Edit a template",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates/{{template}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"English\",\n  \"text\": \"Join the OAN bot: {bot_link}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A changed text or language makes the template a Draft again; it needs a new approval."
+          }
+        },
+        {
+          "name": "Delete a template",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates/{{template}}",
+            "description": "Refused while a campaign links to it."
+          }
+        },
+        {
+          "name": "Submit a template for approval",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates/{{template}}/submit",
+            "description": "Submit a template for approval"
+          }
+        },
+        {
+          "name": "Approve a template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates/{{template}}/approve",
+            "description": "Approved once; it can then be picked."
+          }
+        },
+        {
+          "name": "Reject a template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-templates/{{template}}/reject",
+            "description": "A submitted template goes back to Draft."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Areas",
+      "item": [
+        {
+          "name": "List areas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaign-areas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaign-areas"
+              ],
+              "query": [
+                {
+                  "key": "level",
+                  "value": "Woreda",
+                  "disabled": false
+                },
+                {
+                  "key": "parent",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "region",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "include_inactive",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The local area tree synced from Master Data. Zones of a region or woredas of a zone with `parent`; woredas of a region with `region`. Sorted by name."
+          }
+        },
+        {
+          "name": "When the areas were last synced",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-areas/sync",
+            "description": "When the areas were last synced"
+          }
+        },
+        {
+          "name": "Sync the areas now",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-areas/sync",
+            "description": "Queues a sync from Master Data; it runs in the background. Woredas it adds join running campaigns at the end of their plan."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usage",
+      "item": [
+        {
+          "name": "List sponsors (clients)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-sponsors",
+            "description": "List sponsors (clients)"
+          }
+        },
+        {
+          "name": "Usage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/campaign-usage",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaign-usage"
+              ],
+              "query": [
+                {
+                  "key": "month_from",
+                  "value": "2026-11",
+                  "disabled": false
+                },
+                {
+                  "key": "month_to",
+                  "value": "2026-11",
+                  "disabled": false
+                },
+                {
+                  "key": "sponsor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "campaign",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Rows per month, client and campaign; a monthly series for the chart; totals. `delivery_rate` is delivered / sent (null when nothing was sent)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "item": [
+        {
+          "name": "Get the settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-settings",
+            "description": "Secrets show only whether they are set."
+          }
+        },
+        {
+          "name": "Update the settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/campaign-settings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bot_link\": \"https://bot.example.invalid/start\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Partial update; omitted fields stay. A secret sent as an empty string is kept."
+          }
+        }
+      ]
+    }
+  ]
+}

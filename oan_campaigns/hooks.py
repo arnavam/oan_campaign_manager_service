@@ -11,6 +11,9 @@ app_license = "MIT"
 # same pair of apps the other OAN Frappe services require.
 required_apps = ["oan_auth_service", "oan_messaging_connector"]
 
+# The portal's REST API (/api/v1/campaigns...), declared with oan_auth_service's router.
+before_request = ["oan_campaigns.rest.router.ensure_routes_registered"]
+
 # Roles are created on install and kept on migrate.
 after_install = "oan_campaigns.setup.ensure_roles"
 after_migrate = "oan_campaigns.setup.ensure_roles"
