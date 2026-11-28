@@ -1,0 +1,49 @@
+# Values for the oan-campaigns-service chart in the dev environment.
+# Installed by ci/deploy-helm.sh (DEPLOY_ENV=dev). Release `campaigns`, namespace `campaigns`.
+#
+# Fill in: every value marked "Fill in" (docs/operations/deploy.md lists them). Hosts below are
+# examples until then; the chart refuses to render without baseDomain, the image repository and
+# the site name.
+#
+# Set at install, not here: frappe.image.tag (the build's tag).
+
+global:
+  # Fill in: the environment's domain.
+  baseDomain: dev.example.invalid
+
+campaignsSettings:
+  # Fill in: the beneficiary API (farmers), the DA backend's DA Services prefix (staff R6),
+  # Master Data, Bot Services, the service-account client id and the public bot link.
+  beneficiary_base_url: "https://beneficiary.{{ .Values.global.baseDomain }}"
+  da_base_url: "https://da.{{ .Values.global.baseDomain }}/api/v1/da-services"
+  master_data_url: "https://master-data.{{ .Values.global.baseDomain }}"
+  bot_services_url: "https://bot-services.{{ .Values.global.baseDomain }}"
+  keycloak_client_id: oan-campaigns
+  bot_link: "https://bot.example.invalid/start"
+
+frappe:
+  image:
+    # Fill in: the registry repository the Jenkinsfile pushes to (IMAGE_REPOSITORY).
+    repository: registry.example.invalid/oan/oan-campaigns-service
+
+  # Fill in: the shared PostgreSQL Service of the environment.
+  dbHost: oan-frappe-common-db-postgresql-subchart.frappe-common.svc.cluster.local
+  dbRootUser: postgres
+
+  persistence:
+    worker:
+      # Fill in: a ReadWriteMany storage class (the other OAN Frappe services use nfs-csi).
+      storageClass: nfs-csi
+
+  nginx:
+    environment:
+      frappeSiteNameHeader: campaigns-service.dev.example.invalid
+
+  siteConfig:
+    values:
+      host_name: https://campaigns-service.dev.example.invalid
+
+  jobs:
+    createSite:
+      # Fill in: the site name (the public host of the API).
+      siteName: campaigns-service.dev.example.invalid

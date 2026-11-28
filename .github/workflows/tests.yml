@@ -151,15 +151,16 @@ jobs:
           path: |
             frappe-bench/apps/oan_campaigns/openapi/*.yaml
             frappe-bench/apps/oan_campaigns/postman/*.json
+            frappe-bench/apps/oan_campaigns/apisix/**
           if-no-files-found: ignore
 
       - name: Check the generated files are committed
         if: matrix.db == 'mariadb'
         working-directory: frappe-bench/apps/oan_campaigns
         run: |
-          changes="$(git status --porcelain -- openapi postman)"
+          changes="$(git status --porcelain -- openapi postman apisix)"
           if [ -n "$changes" ]; then
             echo "$changes"
-            echo "::error::The API spec or the Postman collection is out of date. Regenerate them (see openapi/ and postman/) and commit the result."
+            echo "::error::The API spec, the Postman collection or the gateway config is out of date. Regenerate them (see openapi/ and postman/) and commit the result."
             exit 1
           fi

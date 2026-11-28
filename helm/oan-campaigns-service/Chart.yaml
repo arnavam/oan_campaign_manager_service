@@ -1,0 +1,17 @@
+apiVersion: v2
+name: oan-campaigns-service
+description: OAN Campaigns Frappe app with oan_auth_service and oan_messaging_connector; deploys
+  the OAN frappe chart with the campaigns defaults, the way the other OAN Frappe services do.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+- oan
+- openagrinet
+- frappe
+- campaigns
+dependencies:
+# Vendored in charts/ (the same archive the other OAN Frappe service charts use).
+- name: frappe-service
+  alias: frappe
+  version: 8.0.91-oan.4

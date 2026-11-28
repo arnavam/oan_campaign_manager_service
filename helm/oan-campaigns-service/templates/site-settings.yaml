@@ -1,0 +1,113 @@
+{{- /*
+Writes campaignsSettings (`OAN Campaigns Settings`) and messagingSettings (`OAN Messaging Settings`)
+into the DB of the site on every install and upgrade, the way the other OAN Frappe service charts
+seed their settings. Nothing goes into site_config.json.
+
+The Secret holds both after tpl, so hosts follow global.baseDomain. The campaigns secrets and the
+messaging token come from the Secrets campaignsSecret and messagingSecret name; each key is
+optional, and a missing one keeps the DB value. The Job waits until create-site has installed
+oan_campaigns, then runs oan_campaigns.site_settings.sync. The site-config job migrates at the same
+time, so a failed run is retried: a field added in this release exists only once that migrate is done.
+
+The Job reuses the image, service account, security context and sites volume of the frappe subchart.
+*/ -}}
+{{- $_ := required "global.baseDomain is required: the settings build their hosts from it" .Values.global.baseDomain }}
+{{- $frappe := dict "Values" .Values.frappe "Release" .Release "Chart" (dict "Name" "frappe") }}
+{{- $fullname := include "frappe.fullname" $frappe }}
+{{- $job := .Values.siteSettingsJob }}
+{{- $campaignsSecret := .Values.campaignsSecret }}
+{{- $messagingSecret := .Values.messagingSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $fullname }}-site-settings
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+type: Opaque
+stringData:
+  campaigns_settings.json: {{ tpl (toJson (default dict .Values.campaignsSettings)) . | quote }}
+  messaging_settings.json: {{ tpl (toJson (default dict .Values.messagingSettings)) . | quote }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $fullname }}-site-settings-{{ now | date "20060102150405" }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  backoffLimit: {{ $job.backoffLimit }}
+  ttlSecondsAfterFinished: {{ $job.ttlSecondsAfterFinished }}
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "frappe.serviceAccountName" $frappe }}
+      {{- with .Values.frappe.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.frappe.podSecurityContext | nindent 8 }}
+      containers:
+      - name: site-settings
+        image: "{{ required "frappe.image.repository is required" .Values.frappe.image.repository }}:{{ required "frappe.image.tag is required" .Values.frappe.image.tag }}"
+        imagePullPolicy: {{ .Values.frappe.image.pullPolicy }}
+        securityContext:
+          {{- toYaml .Values.frappe.securityContext | nindent 10 }}
+        workingDir: /home/frappe/frappe-bench
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          until bench --site "$SITE_NAME" list-apps 2>/dev/null | grep -q '^oan_campaigns'; do
+            echo "waiting for site $SITE_NAME"; sleep 10
+          done
+          for attempt in $(seq 1 {{ $job.attempts }}); do
+            if bench --site "$SITE_NAME" execute oan_campaigns.site_settings.sync; then
+              exit 0
+            fi
+            echo "attempt $attempt of {{ $job.attempts }} failed; retrying in 30s"; sleep 30
+          done
+          exit 1
+        env:
+        - name: SITE_NAME
+          value: {{ required "frappe.jobs.createSite.siteName is required" .Values.frappe.jobs.createSite.siteName | quote }}
+        - name: OAN_CAMPAIGNS_SETTINGS
+          valueFrom:
+            secretKeyRef:
+              name: {{ $fullname }}-site-settings
+              key: campaigns_settings.json
+        - name: OAN_MESSAGING_SETTINGS
+          valueFrom:
+            secretKeyRef:
+              name: {{ $fullname }}-site-settings
+              key: messaging_settings.json
+        {{- if $campaignsSecret.name }}
+        {{- range $env, $key := dict "OAN_CAMPAIGNS_KEYCLOAK_CLIENT_SECRET" "keycloak_client_secret" "OAN_CAMPAIGNS_MASTER_DATA_TOKEN" "master_data_token" "OAN_CAMPAIGNS_EVENT_TOKEN" "event_token" }}
+        - name: {{ $env }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $campaignsSecret.name }}
+              key: {{ $key }}
+              optional: true
+        {{- end }}
+        {{- end }}
+        {{- if $messagingSecret.name }}
+        - name: OAN_MESSAGING_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ $messagingSecret.name }}
+              key: token
+              optional: true
+        {{- end }}
+        volumeMounts:
+        - name: sites-dir
+          mountPath: /home/frappe/frappe-bench/sites
+          {{- if .Values.frappe.persistence.worker.subPath }}
+          subPath: {{ .Values.frappe.persistence.worker.subPath | quote }}
+          {{- end }}
+      volumes:
+      - name: sites-dir
+        persistentVolumeClaim:
+          claimName: {{ default $fullname .Values.frappe.persistence.worker.existingClaim }}
