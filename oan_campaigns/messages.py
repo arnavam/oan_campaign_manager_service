@@ -60,17 +60,22 @@ def preview(message_en: str | None = None, message_am: str | None = None, bot_li
 def check_ready(doc) -> None:
 	"""Refuse a campaign whose message is empty, over ``max_parts`` or has no bot link to fill."""
 	max_parts = clean_max_parts(doc.max_parts)
+	# The link that will be sent: the campaign's own, else the one in OAN Campaigns Settings
+	# (the same fallback the waves and the QR code use).
+	link = (doc.bot_link or "").strip() or (
+		frappe.get_cached_doc("OAN Campaigns Settings").bot_link or ""
+	).strip()
 	for language, fieldname in LANGUAGES:
 		text = (doc.get(fieldname) or "").strip()
 		if not text:
 			frappe.throw(
 				_("The {0} message is empty. Write both messages before submitting.").format(_(language))
 			)
-		if PLACEHOLDER in text and not (doc.bot_link or "").strip():
+		if PLACEHOLDER in text and not link:
 			frappe.throw(
 				_("The {0} message uses {1} but the bot link is empty.").format(_(language), PLACEHOLDER)
 			)
-		parts = measure(fill(text, doc.bot_link))["parts"]
+		parts = measure(fill(text, link))["parts"]
 		if parts > max_parts:
 			frappe.throw(
 				_(

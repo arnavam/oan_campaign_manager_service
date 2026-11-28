@@ -466,3 +466,16 @@ class TestHomeApi(ApiTestBase):
 		self.assertEqual(ok(templates.reject_template(name="Reject me"))["template"]["status"], "Draft")
 		with keep_transaction():
 			refused(templates.reject_template(name="Reject me"))  # a draft cannot be rejected
+
+
+class TestSettingsBotLink(ApiTestBase):
+	def test_submit_uses_the_settings_bot_link_when_the_campaign_has_none(self):
+		frappe.set_user("Administrator")
+		settings = frappe.get_single("OAN Campaigns Settings")
+		settings.bot_link = BOT
+		settings.save()
+		frappe.clear_document_cache("OAN Campaigns Settings", "OAN Campaigns Settings")
+		as_user(MAKER)
+		name = new_campaign(bot_link=None)["name"]
+		self.assertEqual(ok(campaigns.submit_campaign(name=name))["campaign"]["status"], "Submitted")
+		frappe.clear_document_cache("OAN Campaigns Settings", "OAN Campaigns Settings")
