@@ -214,7 +214,9 @@ wins over this README.
 ## Install on its own site
 
 The app needs Frappe 16 and Python 3.14 (it declares `requires-python >=3.11`, like the
-connector), and the connector on the same site. Install the apps in this order:
+connector), and two apps on the same site: `oan_auth_service` (sign-in) and the connector
+(sending). It runs on PostgreSQL (the database the OAN Frappe services are deployed on) and on
+MariaDB; the tests run on both. Install the apps in this order:
 
 ```
 bench get-app https://github.com/dineshriyer/oan_messaging_connector
@@ -222,8 +224,8 @@ bench get-app <oan_auth_service repository URL>
 bench get-app https://github.com/dineshriyer/oan_campaigns
 
 bench new-site campaigns.<your-domain>
-bench --site campaigns.<your-domain> install-app oan_messaging_connector
 bench --site campaigns.<your-domain> install-app oan_auth_service
+bench --site campaigns.<your-domain> install-app oan_messaging_connector
 bench --site campaigns.<your-domain> install-app oan_campaigns
 ```
 
@@ -234,34 +236,37 @@ sign-in as the `oan_auth_service` README says. The scheduler and a worker for th
 queue must be running: `bench --site <site> enable-scheduler` and
 `bench worker --queue short,default`.
 
-`required_apps` in `hooks.py` names the connector, so Frappe refuses to install this app
-on a site that does not have it.
+`required_apps` in `hooks.py` names `oan_auth_service` and the connector, so Frappe refuses
+to install this app on a site that does not have them.
 
 ## Tests
 
-GitHub Actions also runs these tests on every pull request (`.github/workflows/tests.yml`). It
-needs the repository secret `CONNECTOR_READ_TOKEN`: a fine-grained token with read-only access to
+GitHub Actions also runs these tests on every pull request (`.github/workflows/tests.yml`),
+once on MariaDB 11.8 and once on PostgreSQL 16, with `oan_auth_service` (branch `develop`, read
+only) and the connector installed. It needs the repository secret `CONNECTOR_READ_TOKEN`: a fine-grained token with read-only access to
 the `dineshriyer/oan_messaging_connector` repository.
 
 The tests run on a throw-away Frappe bench in Docker (Frappe v16.56.0, Python 3.14,
-MariaDB 11.8, Redis) with the connector installed. No ports are published and the stack
+MariaDB 11.8, Redis) with `oan_auth_service` and the connector installed. No ports are published and the stack
 is removed when the run ends. It builds a bench from scratch, so it takes several minutes.
 
-Clone the connector as a plain clone (not a git worktree; `bench get-app --soft-link` fails
-on a worktree checkout), then run from this repository:
+Clone the connector and `oan_auth_service` as plain clones next to this repository (not git
+worktrees: `bench get-app --soft-link` fails on a worktree checkout), then run from this
+repository:
 
 ```
 gh repo clone dineshriyer/oan_messaging_connector ../oan_messaging_connector
+git clone -b develop <oan_auth_service repository URL> ../oan_auth_service
 ci/run-tests.sh
 ```
 
-Another place for the connector clone: `CONNECTOR_DIR=/path/to/clone ci/run-tests.sh`.
+Other places for the clones: `CONNECTOR_DIR=/path/to/clone AUTH_DIR=/path/to/clone ci/run-tests.sh`.
 `COMPOSE_PROJECT=<name>` changes the compose project name. `KEEP=1` leaves the stack running; remove it with
 `docker compose -p oan-p6-checks -f ci/compose.yaml down -v`.
 
 The script (`ci/run-tests.sh`) starts the stack with `ci/compose.yaml` (compose project
 `oan-p6-checks`) and runs `ci/bench-setup.sh` in the bench container. That script
-installs the connector and this app, then runs
+installs `oan_auth_service`, the connector and this app, then runs
 `bench --site campaigns.example.invalid run-tests --app oan_campaigns`.
 
 On an existing bench you can run the tests directly:

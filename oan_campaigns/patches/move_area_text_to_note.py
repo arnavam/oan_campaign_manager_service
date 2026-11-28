@@ -9,8 +9,8 @@ def execute():
 	if not frappe.db.has_column("OAN Campaign", "areas"):
 		return
 	rows = frappe.db.sql(
-		"select name, areas from `tabOAN Campaign` where ifnull(areas, '') != ''", as_dict=True
+		"select name, areas from `tabOAN Campaign` where coalesce(areas, '') != ''", as_dict=True
 	)
 	for row in rows:
 		frappe.db.set_value("OAN Campaign", row.name, "area_note", row.areas, update_modified=False)
-	frappe.db.sql("update `tabOAN Campaign` set areas = null where ifnull(areas, '') != ''")
+	frappe.db.sql("update `tabOAN Campaign` set areas = null where coalesce(areas, '') != ''")

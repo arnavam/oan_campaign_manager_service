@@ -14,9 +14,16 @@ permissions:
 
 jobs:
   app-tests:
-    name: Frappe app tests
+    # MariaDB is what the other OAN Frappe services test on; PostgreSQL is what they are
+    # deployed on (the shared frappe-common database). The app must pass on both.
+    name: Frappe app tests (${{ matrix.db }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [mariadb, postgres]
 
     services:
       mariadb:
@@ -28,10 +35,24 @@ jobs:
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=30
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s --health-timeout=5s --health-retries=30
       redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
+
+    env:
+      # Sign-in app of the OAN Frappe services (public). Read only; same branch as the other services use.
+      AUTH_SERVICE_REPO: Centre-for-Open-Societal-Systems/oan_auth_service
+      AUTH_SERVICE_REF: develop
 
     steps:
       - name: Check the connector access secret is set
@@ -56,6 +77,14 @@ jobs:
           token: ${{ secrets.CONNECTOR_READ_TOKEN }}
           path: apps-src/oan_messaging_connector
 
+      - name: Check out the auth service
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.AUTH_SERVICE_REPO }}
+          ref: ${{ env.AUTH_SERVICE_REF }}
+          path: apps-src/oan_auth_service
+          persist-credentials: false
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -65,6 +94,7 @@ jobs:
           node-version: "24"
 
       - name: Set MariaDB character set
+        if: matrix.db == 'mariadb'
         run: |
           mysql --host 127.0.0.1 --port 3306 -u root -pci-only-throwaway -e "SET GLOBAL character_set_server = 'utf8mb4'; SET GLOBAL collation_server = 'utf8mb4_unicode_ci';"
 
@@ -79,6 +109,7 @@ jobs:
           bench set-config -g redis_cache redis://127.0.0.1:6379/0
           bench set-config -g redis_queue redis://127.0.0.1:6379/1
           bench set-config -g redis_socketio redis://127.0.0.1:6379/2
+          bench get-app "$GITHUB_WORKSPACE/apps-src/oan_auth_service"
           bench get-app "$GITHUB_WORKSPACE/apps-src/oan_messaging_connector"
           bench get-app "$GITHUB_WORKSPACE/apps-src/oan_campaigns"
           # The app's test-only dependency (pyproject.toml [tool.bench.dev-dependencies]).
@@ -88,9 +119,15 @@ jobs:
         working-directory: frappe-bench
         run: |
           admin_password="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
-          bench new-site test.example.invalid --db-root-password ci-only-throwaway --admin-password "$admin_password" --mariadb-user-host-login-scope=%
+          if [ "${{ matrix.db }}" = postgres ]; then
+            bench new-site test.example.invalid --db-type postgres --db-host 127.0.0.1 --db-port 5432 \
+              --db-root-username postgres --db-root-password ci-only-throwaway --admin-password "$admin_password"
+          else
+            bench new-site test.example.invalid --db-root-password ci-only-throwaway \
+              --admin-password "$admin_password" --mariadb-user-host-login-scope=%
+          fi
           unset admin_password
-          bench --site test.example.invalid install-app oan_messaging_connector oan_campaigns
+          bench --site test.example.invalid install-app oan_auth_service oan_messaging_connector oan_campaigns
           bench --site test.example.invalid set-config allow_tests true
 
       - name: Run the app tests
