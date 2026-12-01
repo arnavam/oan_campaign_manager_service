@@ -10,7 +10,7 @@ Run by the Helm chart's site-settings Job on every install and upgrade:
   ``OAN_CAMPAIGNS_KEYCLOAK_CLIENT_SECRET``, ``OAN_CAMPAIGNS_MASTER_DATA_TOKEN``,
   ``OAN_CAMPAIGNS_EVENT_TOKEN``. They are never logged.
 * ``OAN_MESSAGING_SETTINGS`` and ``OAN_MESSAGING_TOKEN``: passed to the connector's own sync
-  (``oan_messaging_connector.site_settings.sync_settings``).
+  (``oan_messaging_service.site_settings.sync_settings``).
 
 An unknown field name, or a secret field named in the JSON, stops the sync with an error, so a
 typo in the values file cannot pass silently.
@@ -63,7 +63,7 @@ def sync() -> None:
 		doc.save(ignore_permissions=True)
 		frappe.logger("oan_campaigns").info(f"{SETTINGS}: {', '.join(sorted(values))} written")
 
-	from oan_messaging_connector.site_settings import sync_settings
+	from oan_messaging_service.site_settings import sync_settings
 
 	sync_settings()
 	frappe.db.commit()  # nosemgrep -- a one-off deploy job, not a request

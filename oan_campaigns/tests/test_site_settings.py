@@ -35,7 +35,7 @@ class TestSiteSettings(unittest.TestCase):
 			{"bot_link": "https://bot.example.invalid/start", "daily_cap": 9000, "beneficiary_base_url": ""}
 		)
 		os.environ["OAN_CAMPAIGNS_EVENT_TOKEN"] = "test-event-token-not-real"
-		with mock.patch("oan_messaging_connector.site_settings.sync_settings") as connector:
+		with mock.patch("oan_messaging_service.site_settings.sync_settings") as connector:
 			site_settings.sync()
 		connector.assert_called_once()
 		doc = frappe.get_single(SETTINGS)

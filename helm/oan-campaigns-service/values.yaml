@@ -140,5 +140,5 @@ frappe:
       adminExistingSecret: oan-campaigns-admin
       installApps:
       - oan_auth_service
-      - oan_messaging_connector
+      - oan_messaging_service
       - oan_campaigns

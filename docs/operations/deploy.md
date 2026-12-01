@@ -1,7 +1,7 @@
 # Deploying OAN Campaigns
 
 The app runs as its own Frappe site, the same way as the other OAN Frappe services: one image
-with `oan_auth_service`, `oan_messaging_connector` and `oan_campaigns`, the Helm chart
+with `oan_auth_service`, `oan_messaging_service` and `oan_campaigns`, the Helm chart
 `helm/oan-campaigns-service` on the OAN `frappe-service` chart, PostgreSQL outside the chart, and
 the API published through APISIX with the routes in `apisix/`.
 
@@ -68,11 +68,8 @@ branch `main` deploys to dev, `staging` to staging.
 
 ## Known limits of this release
 
-- **Gateway failure details need this repository's connector.** The statistics "failures by
-  gateway code" read two fields of the connector's outbox, `oan_failure_code` and
-  `oan_provider_status`. They exist in `dineshriyer/oan_messaging_connector` (the copy this build
-  installs), **not yet in the shared copy** of the connector. A site built with the shared copy
-  runs, but that table stays empty until the shared connector takes the change.
+- **Gateway failure details** read `oan_failure_code` and `oan_provider_status` from
+  `oan_messaging_service`'s outbox (`OAN Message`).
 - **Portal sign-in through the registry IAM is not configured by this chart.** The portal
   (`oan_campaigns_ui`) forwards the user's IAM token; the backend accepts it only after
   `oan_auth_service` is told how to map that IAM application's roles to Campaign Manager,

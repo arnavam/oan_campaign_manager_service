@@ -29,8 +29,8 @@ from zoneinfo import ZoneInfo
 
 import frappe
 from frappe.utils import cint, get_datetime, get_system_timezone, get_time, now_datetime
-from oan_messaging_connector.api import queue_sms
-from oan_messaging_connector.sms import clean_mobile, sms_parts
+from oan_messaging_service.api import queue_sms
+from oan_messaging_service.sms import clean_mobile, sms_parts
 
 from oan_campaigns import clients, messages
 from oan_campaigns.clients import ENGLISH, SETTINGS, Person, UpstreamError

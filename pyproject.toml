@@ -17,7 +17,7 @@ zxing-cpp = "==3.2.0.post1"
 requires = ["flit_core >=3.4,<4"]
 build-backend = "flit_core.buildapi"
 
-# House style of the OAN Frappe apps (same settings as oan_messaging_connector).
+# House style of the OAN Frappe apps (same settings as oan_messaging_service).
 [tool.ruff]
 line-length = 110
 target-version = "py311"

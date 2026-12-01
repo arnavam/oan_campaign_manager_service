@@ -1,6 +1,6 @@
 apiVersion: v2
 name: oan-campaigns-service
-description: OAN Campaigns Frappe app with oan_auth_service and oan_messaging_connector; deploys
+description: OAN Campaigns Frappe app with oan_auth_service and oan_messaging_service; deploys
   the OAN frappe chart with the campaigns defaults, the way the other OAN Frappe services do.
 type: application
 version: 0.1.0

@@ -9,7 +9,7 @@ app_license = "MIT"
 # campaign, the recipient list, the waves and the statistics. Sign-in is the shared Keycloak
 # sign-in of oan_auth_service (JWT checks on the app's API), installed on the same site, the
 # same pair of apps the other OAN Frappe services require.
-required_apps = ["oan_auth_service", "oan_messaging_connector"]
+required_apps = ["oan_auth_service", "oan_messaging_service"]
 
 # The portal's REST API (/api/v1/campaigns...), declared with oan_auth_service's router.
 before_request = ["oan_campaigns.rest.router.ensure_routes_registered"]

@@ -2,7 +2,7 @@
 //  Jenkinsfile: OAN Campaigns (Frappe app). One multibranch pipeline, the same shape as the
 //  other OAN Frappe services.
 //
-//  main     -> build the image (Frappe v16 with oan_auth_service, oan_messaging_connector and
+//  main     -> build the image (Frappe v16 with oan_auth_service, oan_messaging_service and
 //              oan_campaigns), push it, package the charts, deploy the `campaigns` release to the
 //              dev cluster (ci/deploy-helm.sh) and, when the API or its gateway values changed, the
 //              gateway routes (ci/deploy-gateway.sh).
@@ -16,14 +16,13 @@
 //  Credentials (Jenkins):
 //    AWS_ACCOUNT_ID                  string: the account of the image registry (ECR)
 //    oan-campaigns-git               username + token with read access to the private repositories
-//                                    (this one and dineshriyer/oan_messaging_connector)
+//                                    (this one and Centre-for-Open-Societal-Systems/oan_messaging_service)
 //    oan-dev-kubeconfig              file: kubeconfig of the dev deployer
 //    oan-qa-kubeconfig               file: kubeconfig of the staging deployer
 //  `aws ecr get-login-password` uses the agent's AWS identity, which needs ECR push on ECR_REPO.
 //
-//  The connector: this build installs dineshriyer/oan_messaging_connector, which keeps the
-//  gateway failure fields (oan_failure_code, oan_provider_status) the statistics read. The shared
-//  copy does not have them yet; see docs/operations/deploy.md.
+//  The connector: this build installs Centre-for-Open-Societal-Systems/oan_messaging_service, which keeps the
+//  gateway failure fields (oan_failure_code, oan_provider_status) the statistics read.
 // =============================================================================
 pipeline {
   agent any
@@ -43,7 +42,7 @@ pipeline {
     CAMPAIGNS_NAMESPACE = 'campaigns'
     AUTH_REPO           = 'https://github.com/Centre-for-Open-Societal-Systems/oan_auth_service.git'
     AUTH_BRANCH         = 'develop'
-    CONNECTOR_REPO      = 'github.com/dineshriyer/oan_messaging_connector.git'
+    CONNECTOR_REPO      = 'github.com/Centre-for-Open-Societal-Systems/oan_messaging_service.git'
     CONNECTOR_BRANCH    = 'develop'
     CAMPAIGNS_REPO      = 'github.com/dineshriyer/oan_campaigns.git'
   }

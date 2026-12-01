@@ -7,7 +7,7 @@ woreda.
 - Campaigns are made by a **Campaign Manager** (maker) and approved by a **Campaign
   Approver** (checker). A **Viewer** sees campaigns and statistics. Maker and checker are
   different people.
-- Sending is done by the connector (`oan_messaging_connector`): outbox, retries and status
+- Sending is done by the connector (`oan_messaging_service`): outbox, retries and status
   polling. This app has no sending logic of its own. It builds the campaign, the recipient
   list, the waves and the statistics.
 - Sign-in is the shared Keycloak sign-in of `oan_auth_service`.
@@ -219,13 +219,13 @@ connector), and two apps on the same site: `oan_auth_service` (sign-in) and the 
 MariaDB; the tests run on both. Install the apps in this order:
 
 ```
-bench get-app https://github.com/dineshriyer/oan_messaging_connector
+bench get-app https://github.com/Centre-for-Open-Societal-Systems/oan_messaging_service
 bench get-app <oan_auth_service repository URL>
 bench get-app https://github.com/dineshriyer/oan_campaigns
 
 bench new-site campaigns.<your-domain>
 bench --site campaigns.<your-domain> install-app oan_auth_service
-bench --site campaigns.<your-domain> install-app oan_messaging_connector
+bench --site campaigns.<your-domain> install-app oan_messaging_service
 bench --site campaigns.<your-domain> install-app oan_campaigns
 ```
 
@@ -243,16 +243,14 @@ to install this app on a site that does not have them.
 
 The image build, the Helm chart (`helm/oan-campaigns-service`), the gateway routes (`apisix/`) and
 the Jenkins pipeline are described in `docs/operations/deploy.md`, with the values and Secrets to
-set before the first deploy. **Gateway failure details need this repository's connector**: the
-statistics' failures by gateway code read `oan_failure_code` and `oan_provider_status`, which the
-shared copy of the connector does not have yet.
+set before the first deploy.
 
 ## Tests
 
 GitHub Actions also runs these tests on every pull request (`.github/workflows/tests.yml`),
 once on MariaDB 11.8 and once on PostgreSQL 16, with `oan_auth_service` (branch `develop`, read
 only) and the connector installed. It needs the repository secret `CONNECTOR_READ_TOKEN`: a fine-grained token with read-only access to
-the `dineshriyer/oan_messaging_connector` repository.
+the `Centre-for-Open-Societal-Systems/oan_messaging_service` repository.
 
 The tests run on a throw-away Frappe bench in Docker (Frappe v16.56.0, Python 3.14,
 MariaDB 11.8, Redis) with `oan_auth_service` and the connector installed. No ports are published and the stack
@@ -263,7 +261,7 @@ worktrees: `bench get-app --soft-link` fails on a worktree checkout), then run f
 repository:
 
 ```
-gh repo clone dineshriyer/oan_messaging_connector ../oan_messaging_connector
+gh repo clone Centre-for-Open-Societal-Systems/oan_messaging_service ../oan_messaging_service
 git clone -b develop <oan_auth_service repository URL> ../oan_auth_service
 ci/run-tests.sh
 ```

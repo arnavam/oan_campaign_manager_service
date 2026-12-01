@@ -18,7 +18,7 @@ services:
     command: [sleep, infinity]
     volumes:
       - ${APP_DIR:?}:/source/oan_campaigns:ro
-      - ${CONNECTOR_DIR:?}:/source/oan_messaging_connector:ro
+      - ${CONNECTOR_DIR:?}:/source/oan_messaging_service:ro
       - ${AUTH_DIR:?}:/source/oan_auth_service:ro
       - ./bench-setup.sh:/checks/bench-setup.sh:ro
     depends_on:

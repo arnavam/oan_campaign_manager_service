@@ -6,7 +6,7 @@ number shown here is the number the connector will enforce when it sends.
 
 import frappe
 from frappe import _
-from oan_messaging_connector.sms import GSM7_BASIC, GSM7_EXTENSION, sms_parts
+from oan_messaging_service.sms import GSM7_BASIC, GSM7_EXTENSION, sms_parts
 
 MIN_PARTS, MAX_PARTS = 1, 3
 PLACEHOLDER = "{bot_link}"
