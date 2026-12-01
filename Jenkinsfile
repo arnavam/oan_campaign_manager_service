@@ -44,7 +44,7 @@ pipeline {
     AUTH_BRANCH         = 'develop'
     CONNECTOR_REPO      = 'github.com/Centre-for-Open-Societal-Systems/oan_messaging_service.git'
     CONNECTOR_BRANCH    = 'develop'
-    CAMPAIGNS_REPO      = 'github.com/dineshriyer/oan_campaigns.git'
+    CAMPAIGNS_REPO      = 'github.com/Centre-for-Open-Societal-Systems/oan_campaign_manager_service.git'
   }
 
   stages {

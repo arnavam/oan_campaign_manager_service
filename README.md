@@ -221,7 +221,7 @@ MariaDB; the tests run on both. Install the apps in this order:
 ```
 bench get-app https://github.com/Centre-for-Open-Societal-Systems/oan_messaging_service
 bench get-app <oan_auth_service repository URL>
-bench get-app https://github.com/dineshriyer/oan_campaigns
+bench get-app https://github.com/Centre-for-Open-Societal-Systems/oan_campaign_manager_service
 
 bench new-site campaigns.<your-domain>
 bench --site campaigns.<your-domain> install-app oan_auth_service
