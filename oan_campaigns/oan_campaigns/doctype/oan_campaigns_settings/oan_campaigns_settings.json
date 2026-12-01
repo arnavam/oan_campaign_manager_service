@@ -213,6 +213,14 @@
    "reqd": 1
   },
   {
+   "fieldname": "default_language",
+   "fieldtype": "Select",
+   "label": "Default Message Language",
+   "options": "Amharic\nEnglish",
+   "default": "Amharic",
+   "description": "Fallback language when a recipient has no language or an unsupported one"
+  },
+  {
    "fieldname": "sec_events",
    "fieldtype": "Section Break",
    "label": "Registration events"

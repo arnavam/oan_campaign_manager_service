@@ -43,7 +43,6 @@ from oan_campaigns.clients import SETTINGS, UpstreamError
 WOREDA_ROW = "Campaign Woreda"
 USAGE = "Campaign Usage"
 NO_WOREDA = "NONE"
-READ_ROLES = ("Campaign Manager", "Campaign Approver", "Campaign Viewer", "System Manager")
 SENT = ("sent", "delivered")
 REFUSED_STATES = ("rejected", "conflict")
 LOG_TITLE = "OAN Campaigns statistics"
@@ -81,15 +80,27 @@ def run_rollup() -> None:
 def rollup_campaign(name: str, now: datetime | None = None) -> None:
 	now = now or now_datetime()
 	doc = frappe.get_doc("OAN Campaign", name)
-	recipients = frappe.db.sql(
-		"""select r.woreda_code, r.state, r.oan_message, r.sms_parts, r.queued_at,
-			m.state as outbox_state, m.oan_status, m.attempts, m.oan_failure_code,
-			m.oan_provider_status, m.error_code
-		from `tabCampaign Recipient` r
-		left join `tabOAN Message` m on m.name = r.oan_message
-		where r.campaign = %s""",
-		(name,),
-		as_dict=True,
+	r_dt = frappe.qb.DocType("Campaign Recipient")
+	m_dt = frappe.qb.DocType("OAN Message")
+	recipients = (
+		frappe.qb.from_(r_dt)
+		.left_join(m_dt)
+		.on(m_dt.name == r_dt.oan_message)
+		.select(
+			r_dt.woreda_code,
+			r_dt.state,
+			r_dt.oan_message,
+			r_dt.sms_parts,
+			r_dt.queued_at,
+			m_dt.state.as_("outbox_state"),
+			m_dt.oan_status,
+			m_dt.attempts,
+			m_dt.oan_failure_code,
+			m_dt.oan_provider_status,
+			m_dt.error_code,
+		)
+		.where(r_dt.campaign == name)
+		.run(as_dict=True)
 	)
 	counts: dict[str, dict] = defaultdict(lambda: dict.fromkeys(ROLLED, 0))
 	failures: dict[str, dict[tuple[str, str], int]] = defaultdict(lambda: defaultdict(int))
@@ -221,8 +232,7 @@ def _local(moment: datetime) -> datetime:
 
 
 def _check_read(campaign: str | None = None) -> None:
-	if not set(READ_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("You need a campaign role to see statistics."), frappe.PermissionError)
+	frappe.has_permission("OAN Campaign", "read", throw=True)
 	if campaign and not frappe.db.exists("OAN Campaign", campaign):
 		frappe.throw(_("Campaign {0} not found.").format(campaign), frappe.DoesNotExistError)
 

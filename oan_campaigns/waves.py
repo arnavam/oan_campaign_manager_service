@@ -33,13 +33,21 @@ from oan_messaging_service.api import queue_sms
 from oan_messaging_service.sms import clean_mobile, sms_parts
 
 from oan_campaigns import clients, messages
-from oan_campaigns.clients import ENGLISH, SETTINGS, Person, UpstreamError
+from oan_campaigns.clients import ENGLISH, SETTINGS, Person, UpstreamError, language_of
 
 RECIPIENT = "Campaign Recipient"
 WOREDA = "Campaign Woreda"
 LAST_RUN_KEY = "oan_campaigns:waves:last_run"
 LANGUAGE_CODES = {ENGLISH: "en", clients.AMHARIC: "am"}
 LOG_TITLE = "OAN Campaigns waves"
+
+
+def resolve_language(language: str | None, settings=None) -> str:
+	"""Decide the message language at send time, falling back to Settings.default_language."""
+	if settings is None:
+		settings = frappe.get_cached_doc(SETTINGS)
+	fallback = getattr(settings, "default_language", None) or clients.AMHARIC
+	return language_of(language, default=fallback) or fallback
 
 
 def source_reference(campaign: str, woreda_code: str | None, recipient: str) -> str:
@@ -117,7 +125,7 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 			)
 			return "no_bot_link"
 		for row in held:
-			text = texts[row.language or clients.AMHARIC]
+			text = texts[resolve_language(row.language, settings)]
 			if used + text["parts"] > cap:
 				return "cap_reached"
 			if queue_row(doc, frappe.get_doc(RECIPIENT, row.name), text, now) == "Queued":
@@ -167,7 +175,7 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 			if invited[person.reference] != woreda.woreda_code:
 				counts["skipped"] += 1
 			continue
-		text = texts[person.language]
+		text = texts[resolve_language(person.language, settings)]
 		if used + text["parts"] > cap:
 			stopped = True
 			break
@@ -242,7 +250,7 @@ def queue_row(doc, row, text: dict, now: datetime | None, phone: str | None = No
 		reference_doctype=RECIPIENT,
 		reference_name=row.name,
 		event="campaign",
-		language=LANGUAGE_CODES[row.language or clients.AMHARIC],
+		language=LANGUAGE_CODES[resolve_language(row.language)],
 		max_parts=cint(doc.max_parts) or 1,
 	)
 	if message:

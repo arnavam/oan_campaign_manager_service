@@ -105,7 +105,7 @@ def add_person(
 		raise NotAccepted(_("Campaign {0} uses {{bot_link}} but no bot link is set.").format(campaign))
 	person = Person(reference=person_reference, phone=phone, language=language_of(language))
 	now = now or now_datetime()
-	text = texts[person.language]
+	text = texts[waves.resolve_language(person.language, settings)]
 	# Outside the sending hours or at the cap the invitation waits; the scheduler queues it.
 	hold = not waves.may_queue_now(doc, settings, text["parts"], now)
 	try:

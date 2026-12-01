@@ -47,9 +47,14 @@ class Page:
 	next_cursor: str | None  # None on the last page
 
 
-def language_of(code: str | None) -> str:
-	"""English for ``en``; Amharic for every other language and for none (the same rule as invitations)."""
-	return ENGLISH if (code or "").strip().lower() == "en" else AMHARIC
+def language_of(code: str | None, default: str | None = None) -> str | None:
+	"""Map a language code or name (``en``/``English``, ``am``/``Amharic``); else ``default``."""
+	normalized = (code or "").strip().lower()
+	if normalized in ("en", "english"):
+		return ENGLISH
+	if normalized in ("am", "amharic"):
+		return AMHARIC
+	return default
 
 
 class TokenSource:

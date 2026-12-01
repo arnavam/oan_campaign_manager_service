@@ -6,7 +6,6 @@ import unittest
 import frappe
 
 from oan_campaigns import messages
-from oan_campaigns.setup import ensure_roles
 
 MAKER = "maker.test@example.invalid"
 MAKER2 = "maker2.test@example.invalid"
@@ -43,7 +42,11 @@ def as_user(user):
 class CampaignTestBase(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
-		ensure_roles()
+		for role in ("Campaign Manager", "Campaign Approver", "Campaign Viewer"):
+			if not frappe.db.exists("Role", role):
+				frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(
+					ignore_permissions=True
+				)
 		for email, role in USERS.items():
 			make_user(email, role)
 		# The test users must outlive the rollback that ends each test.

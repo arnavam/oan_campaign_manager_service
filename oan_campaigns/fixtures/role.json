@@ -1,0 +1,26 @@
+[
+ {
+  "desk_access": 1,
+  "disabled": 0,
+  "doctype": "Role",
+  "is_custom": 1,
+  "name": "Campaign Manager",
+  "role_name": "Campaign Manager"
+ },
+ {
+  "desk_access": 1,
+  "disabled": 0,
+  "doctype": "Role",
+  "is_custom": 1,
+  "name": "Campaign Approver",
+  "role_name": "Campaign Approver"
+ },
+ {
+  "desk_access": 1,
+  "disabled": 0,
+  "doctype": "Role",
+  "is_custom": 1,
+  "name": "Campaign Viewer",
+  "role_name": "Campaign Viewer"
+ }
+]

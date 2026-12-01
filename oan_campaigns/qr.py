@@ -16,7 +16,6 @@ from frappe import _
 
 SETTINGS = "OAN Campaigns Settings"
 TAGS = {"Farmers": "farmer", "Staff": "staff", "Participants": "participant"}
-READ_ROLES = ("Campaign Manager", "Campaign Approver", "Campaign Viewer", "System Manager")
 KINDS = {"png": "image/png", "svg": "image/svg+xml"}
 
 
@@ -50,8 +49,7 @@ def make(link: str, kind: str) -> bytes:
 
 
 def _check(campaign: str) -> None:
-	if not set(READ_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("You need a campaign role to get the QR code."), frappe.PermissionError)
+	frappe.has_permission("OAN Campaign", "read", throw=True)
 	if not frappe.db.exists("OAN Campaign", campaign):
 		frappe.throw(_("Campaign {0} not found.").format(campaign), frappe.DoesNotExistError)
 

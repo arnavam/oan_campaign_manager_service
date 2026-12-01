@@ -14,9 +14,10 @@ required_apps = ["oan_auth_service", "oan_messaging_service"]
 # The portal's REST API (/api/v1/campaigns...), declared with oan_auth_service's router.
 before_request = ["oan_campaigns.rest.router.ensure_routes_registered"]
 
-# Roles are created on install and kept on migrate.
-after_install = "oan_campaigns.setup.ensure_roles"
-after_migrate = "oan_campaigns.setup.ensure_roles"
+# Roles are synced on install and migrate via fixtures.
+fixtures = [
+	{"dt": "Role", "filters": [["name", "in", ["Campaign Manager", "Campaign Approver", "Campaign Viewer"]]]}
+]
 
 # Waves: every minute the job checks the interval in OAN Campaigns Settings (default 5
 # minutes), then builds each Running campaign's queue through the connector.

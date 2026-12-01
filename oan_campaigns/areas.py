@@ -41,7 +41,6 @@ WOREDA_ROW = "Campaign Woreda"
 LEVELS = ("Region", "Zone", "Woreda")
 PARENT_LEVEL = {"Zone": "Region", "Woreda": "Zone"}
 PREFIXED = "Level-prefixed unit id"
-SYNC_ROLES = ("Campaign Manager", "System Manager")
 JOINING_STATES = ("Running", "Paused")  # campaigns a woreda added by the sync joins
 LOG_TITLE = "OAN Campaigns areas"
 PAGE_SIZE = 1000
@@ -339,10 +338,9 @@ def run_scheduled_sync() -> None:
 
 @frappe.whitelist(methods=["POST"])
 def sync_now() -> dict:
-	""" "Sync now" on the campaign form: Campaign Managers (and System Managers). It only
+	""" "Sync now" on the campaign form: users with write permission on OAN Area. It only
 	reads Master Data; the sync runs in the background."""
-	if not set(SYNC_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("Only a Campaign Manager can sync the areas."), frappe.PermissionError)
+	frappe.has_permission("OAN Area", "write", throw=True)
 	frappe.enqueue(
 		"oan_campaigns.areas.run_scheduled_sync",
 		queue="long",
