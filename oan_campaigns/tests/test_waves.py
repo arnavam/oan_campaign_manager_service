@@ -48,7 +48,7 @@ class FakePeople:
 	def __init__(self, audience):
 		self.audience = audience
 
-	def page(self, area_code, cursor, page_size):
+	def page(self, area_code, cursor, page_size, level="Woreda"):
 		FakePeople.calls.append((self.audience, area_code, cursor, page_size))
 		if FakePeople.fail:
 			raise FakePeople.fail

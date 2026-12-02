@@ -408,24 +408,26 @@ def _search(conditions: dict, txt: str, start, page_len) -> list:
 
 
 def chosen_areas(doc) -> set[str]:
-	"""The leaf target areas (woredas) a campaign's picks cover: each active woreda under
-	any picked Region/Zone plus each picked Woreda, deduplicated."""
+	"""The target areas (at ``doc.target_level``, default Woreda) a campaign's picks cover:
+	each active descendant at ``target_level`` plus any picked area already at ``target_level``,
+	deduplicated."""
 	from frappe.utils.nestedset import get_descendants_of
 
+	target_level = doc.get("target_level") or "Woreda"
 	picked = [r.area for r in doc.get("areas") or [] if r.area]
 	if not picked:
 		return set()
 	rows = frappe.get_all(AREA, filters={"name": ["in", picked]}, fields=["name", "level", "active"])
 	targets: set[str] = set()
 	for r in rows:
-		if r.level == "Woreda":
+		if r.level == target_level:
 			targets.add(r.name)
 		else:
 			desc = get_descendants_of(AREA, r.name)
 			if desc:
 				targets.update(
 					frappe.get_all(
-						AREA, filters={"name": ["in", desc], "level": "Woreda", "active": 1}, pluck="name"
+						AREA, filters={"name": ["in", desc], "level": target_level, "active": 1}, pluck="name"
 					)
 				)
 	return targets
@@ -537,9 +539,10 @@ def _chain(codes) -> dict[str, tuple[str | None, str | None]]:
 
 
 def estimate_people(campaign: str) -> None:
-	"""Background job: count each woreda's people by reading its pages (the people sources
+	"""Background job: count each target area's people by reading its pages (the people sources
 	have no count route), for rows not estimated yet."""
-	audience = frappe.db.get_value("OAN Campaign", campaign, "audience")
+	audience, target_level = frappe.db.get_value("OAN Campaign", campaign, ["audience", "target_level"])
+	level = target_level or "Woreda"
 	try:
 		client = clients.people_client(audience)
 	except UpstreamError as exc:
@@ -554,7 +557,7 @@ def estimate_people(campaign: str) -> None:
 		total, cursor = 0, None
 		try:
 			while True:
-				page = client.page(row.area_code, cursor, 500)
+				page = client.page(row.area_code, cursor, 500, level=level)
 				total += len(page.people)
 				cursor = page.next_cursor
 				if not cursor:

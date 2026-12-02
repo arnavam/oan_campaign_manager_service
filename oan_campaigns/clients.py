@@ -155,11 +155,12 @@ class _Client:
 
 class BeneficiaryClient(_Client):
 	path = "/api/v1/farmers"
-	code_format: str | None = None  # "Level-prefixed unit id" sends woreda-<code> (B-1)
+	code_format: str | None = None  # "Level-prefixed unit id" sends <level>-<code> (B-1)
 
-	def page(self, woreda_code: str, cursor: str | None, page_size: int) -> Page:
-		code = f"woreda-{woreda_code}" if self.code_format == "Level-prefixed unit id" else woreda_code
-		params = {"level": "woreda", "code": code, "record_status": "ACTIVE", "page_size": page_size}
+	def page(self, area_code: str, cursor: str | None, page_size: int, level: str = "Woreda") -> Page:
+		lvl = (level or "Woreda").lower()
+		code = f"{lvl}-{area_code}" if self.code_format == "Level-prefixed unit id" else area_code
+		params = {"level": lvl, "code": code, "record_status": "ACTIVE", "page_size": page_size}
 		if cursor:
 			params["cursor"] = cursor
 		body = self._get(params)
@@ -181,9 +182,11 @@ class BeneficiaryClient(_Client):
 class StaffClient(_Client):
 	path = "/staff-by-area"
 
-	def page(self, woreda_code: str, cursor: str | None, page_size: int) -> Page:
+	def page(self, area_code: str, cursor: str | None, page_size: int, level: str = "Woreda") -> Page:
 		page = int(cursor or 1)
-		body = self._get({"level": "woreda", "code": woreda_code, "page": page, "page_size": page_size})
+		body = self._get(
+			{"level": (level or "Woreda").lower(), "code": area_code, "page": page, "page_size": page_size}
+		)
 		items, nxt = body.get("items"), body.get("next_page")
 		if not isinstance(items, list) or not (nxt is None or isinstance(nxt, int)):
 			raise UpstreamError("malformed")

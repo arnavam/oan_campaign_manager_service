@@ -42,7 +42,7 @@ from oan_campaigns.clients import SETTINGS, UpstreamError
 
 TARGET_AREA = "Campaign Target Area"
 USAGE = "Campaign Usage"
-NO_WOREDA = "NONE"
+NO_AREA = "NONE"
 SENT = ("sent", "delivered")
 REFUSED_STATES = ("rejected", "conflict")
 LOG_TITLE = "OAN Campaigns statistics"
@@ -105,7 +105,7 @@ def rollup_campaign(name: str, now: datetime | None = None) -> None:
 	counts: dict[str, dict] = defaultdict(lambda: dict.fromkeys(ROLLED, 0))
 	failures: dict[str, dict[tuple[str, str], int]] = defaultdict(lambda: defaultdict(int))
 	for r in recipients:
-		code = r.area_code or NO_WOREDA
+		code = r.area_code or NO_AREA
 		c = counts[code]
 		c["targeted"] += 1
 		if r.state == "No Phone":
@@ -156,7 +156,7 @@ def rollup_campaign(name: str, now: datetime | None = None) -> None:
 
 def _events_only_row(campaign: str, code: str) -> str:
 	zone = region = None
-	if code != NO_WOREDA and frappe.db.exists("OAN Area", code):
+	if code != NO_AREA and frappe.db.exists("OAN Area", code):
 		zone = frappe.db.get_value("OAN Area", code, "parent_oan_area")
 		region = frappe.db.get_value("OAN Area", zone, "parent_oan_area") if zone else None
 	row = frappe.get_doc(
@@ -289,7 +289,7 @@ def get_statistics(
 	names = {
 		r.area_code: (
 			_("No woreda")
-			if r.area_code == NO_WOREDA
+			if r.area_code == NO_AREA
 			else frappe.db.get_value("OAN Area", r.area_code, "area_name") or r.area_code
 		)
 		for r in rows
@@ -332,13 +332,13 @@ def daily(campaign: str, area_codes: list[str]) -> list[dict]:
 	"""Per day the SMS were queued (East Africa Time): queued and delivered."""
 	if not area_codes:
 		return []
-	codes = [c for c in area_codes if c != NO_WOREDA]
+	codes = [c for c in area_codes if c != NO_AREA]
 	rows = frappe.db.sql(
 		"""select r.queued_at, m.oan_status from `tabCampaign Recipient` r
 		left join `tabOAN Message` m on m.name = r.oan_message
 		where r.campaign = %(campaign)s and coalesce(r.oan_message, '') != ''
 		and (r.area_code in %(codes)s or (%(none)s = 1 and coalesce(r.area_code, '') = ''))""",
-		{"campaign": campaign, "codes": tuple(codes) or ("",), "none": 1 if NO_WOREDA in area_codes else 0},
+		{"campaign": campaign, "codes": tuple(codes) or ("",), "none": 1 if NO_AREA in area_codes else 0},
 		as_dict=True,
 	)
 	days: dict[str, list[int]] = defaultdict(lambda: [0, 0])

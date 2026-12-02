@@ -132,8 +132,8 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 	if not woredas:
 		# Nothing planned (an always-on event campaign has no woredas): never completed.
 		return "queued" if held else "no_woredas"
-	woreda = next_woreda(name)
-	if woreda is None:
+	target = next_target_area(name)
+	if target is None:
 		doc.mark_completed()
 		return "completed"
 
@@ -145,10 +145,13 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 		return "no_bot_link"
 	try:
 		page = clients.people_client(doc.audience).page(
-			woreda.area_code, woreda.cursor or None, cint(settings.batch_size) or 500
+			target.area_code,
+			target.cursor or None,
+			cint(settings.batch_size) or 500,
+			level=doc.get("target_level") or "Woreda",
 		)
 	except UpstreamError as exc:
-		frappe.log_error(title=LOG_TITLE, message=f"{name} {woreda.area_code}: {exc.code}")
+		frappe.log_error(title=LOG_TITLE, message=f"{name} {target.area_code}: {exc.code}")
 		return "upstream_error"
 
 	counts = {"targeted": 0, "no_phone": 0, "skipped": 0, "queued": 0}
@@ -165,24 +168,24 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 	for person in page.people:
 		if person.reference in invited:
 			# Re-reading a page after a stop at the cap is not a skip: count only people
-			# invited elsewhere (another woreda or a registration event).
-			if invited[person.reference] != woreda.area_code:
+			# invited elsewhere (another target area or a registration event).
+			if invited[person.reference] != target.area_code:
 				counts["skipped"] += 1
 			continue
 		text = texts[resolve_language(person.language, settings)]
 		if used + text["parts"] > cap:
 			stopped = True
 			break
-		invited[person.reference] = woreda.area_code
+		invited[person.reference] = target.area_code
 		counts["targeted"] += 1
-		state = invite(doc, person, woreda.area_code, text, now=now)
+		state = invite(doc, person, target.area_code, text, now=now)
 		if state == "Queued":
 			used += text["parts"]
 			counts["queued"] += 1
 		elif state == "No Phone":
 			counts["no_phone"] += 1
 
-	row = frappe.get_doc(TARGET_AREA, woreda.name)
+	row = frappe.get_doc(TARGET_AREA, target.name)
 	row.flags.counts_writer = True
 	for field, value in counts.items():
 		row.set(field, cint(row.get(field)) + value)
@@ -192,7 +195,7 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 	else:
 		row.state = "Sending"
 	row.save(ignore_permissions=True)
-	if row.state == "Done" and next_woreda(name) is None:
+	if row.state == "Done" and next_target_area(name) is None:
 		doc.mark_completed()
 		return "completed"
 	return "cap_reached" if stopped else "queued"
@@ -310,8 +313,8 @@ def campaign_texts(doc, settings) -> dict[str, dict] | None:
 	return out
 
 
-def next_woreda(campaign: str):
-	"""The first woreda not Done, in the campaign's order: wave_order (unset last), then code."""
+def next_target_area(campaign: str):
+	"""The first target area not Done, in the campaign's order: wave_order (unset last), then code."""
 	rows = frappe.get_all(
 		TARGET_AREA,
 		filters={"campaign": campaign, "state": ["!=", "Done"], "events_only": 0},

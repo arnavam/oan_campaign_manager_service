@@ -74,6 +74,7 @@ CONTENT = (
 	"daily_cap",
 	"sending_from",
 	"sending_to",
+	"target_level",
 )
 TAGS = ["Campaigns"]
 
@@ -96,6 +97,7 @@ class CampaignFields(Body):
 	daily_cap: int | None = Field(None, ge=0)
 	sending_from: dt.time | None = None
 	sending_to: dt.time | None = None
+	target_level: Literal["Woreda", "Zone", "Region"] | None = None
 	areas: list[Name] | None = Field(None, description="Area codes picked (Regions, Zones, or Woredas)")
 
 
@@ -263,6 +265,7 @@ def _detail(doc) -> dict:
 		"sending_from": text(doc.sending_from),
 		"sending_to": text(doc.sending_to),
 		"areas": {
+			"target_level": doc.get("target_level") or "Woreda",
 			"selected": [r.area for r in doc.areas or []],
 			"note": doc.area_note,
 			"order_set_by_hand": bool(doc.woreda_order_custom),

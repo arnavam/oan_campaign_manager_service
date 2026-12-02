@@ -14,6 +14,7 @@
   "column_break_1",
   "bot_link",
   "area_section",
+  "target_level",
   "areas",
   "column_break_areas",
   "area_sync_info",
@@ -118,6 +119,14 @@
    "fieldname": "area_section",
    "fieldtype": "Section Break",
    "label": "Areas"
+  },
+  {
+   "fieldname": "target_level",
+   "fieldtype": "Select",
+   "label": "Target Level",
+   "options": "Woreda\nZone\nRegion",
+   "default": "Woreda",
+   "description": "Administrative level at which this campaign executes and paginates recipients"
   },
   {
    "fieldname": "areas",
