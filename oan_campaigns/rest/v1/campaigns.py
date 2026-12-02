@@ -34,7 +34,6 @@ from oan_auth_service.api.utils import (
 	api_doc,
 	handle_api_errors,
 	page_meta,
-	require_role,
 	success_response,
 	validate_request,
 )
@@ -44,9 +43,6 @@ from werkzeug.wrappers import Response
 from oan_campaigns import messages, qr, statistics, waves
 from oan_campaigns.clients import SETTINGS
 from oan_campaigns.rest.v1._common import (
-	APPROVER,
-	MANAGER,
-	READ_ROLES,
 	TIER_READ,
 	TIER_WRITE,
 	Body,
@@ -59,7 +55,7 @@ from oan_campaigns.rest.v1._common import (
 )
 
 DOCTYPE = "OAN Campaign"
-WOREDA_ROW = "Campaign Woreda"
+TARGET_AREA = "Campaign Target Area"
 STATUSES = ("Draft", "Submitted", "Rejected", "Approved", "Running", "Paused", "Completed", "Cancelled")
 EDITABLE = ("Draft", "Rejected")
 TOTALS = ("targeted", "queued", "sent", "delivered", "failed")
@@ -78,7 +74,6 @@ CONTENT = (
 	"daily_cap",
 	"sending_from",
 	"sending_to",
-	"area_region",
 )
 TAGS = ["Campaigns"]
 
@@ -101,9 +96,7 @@ class CampaignFields(Body):
 	daily_cap: int | None = Field(None, ge=0)
 	sending_from: dt.time | None = None
 	sending_to: dt.time | None = None
-	area_region: Text | None = Field(None, max_length=32, description="Region filter (not a pick)")
-	area_zones: list[Name] | None = Field(None, description="Zone codes picked")
-	area_woredas: list[Name] | None = Field(None, description="Woreda codes picked")
+	areas: list[Name] | None = Field(None, description="Area codes picked (Regions, Zones, or Woredas)")
 
 
 class CreateCampaign(CampaignFields):
@@ -176,29 +169,27 @@ def _message(doc, language: str, fieldname: str, template_field: str) -> dict:
 	}
 
 
-def _area_names(codes) -> dict[str, str]:
-	codes = [c for c in codes if c]
-	if not codes:
-		return {}
-	return dict(
-		frappe.get_all(
-			"OAN Area", filters={"name": ["in", codes]}, fields=["name", "area_name"], as_list=True
-		)
-	)
-
-
 def _plan(name: str) -> list[dict]:
 	rows = frappe.get_all(
-		WOREDA_ROW,
+		TARGET_AREA,
 		filters={"campaign": name, "events_only": 0},
-		fields=["woreda_code", "zone", "region", "wave_order", "state", "estimated_people", "added_by_sync"],
-		order_by="wave_order asc, woreda_code asc",
+		fields=["area_code", "zone", "region", "wave_order", "state", "estimated_people", "added_by_sync"],
+		order_by="wave_order asc, area_code asc",
 	)
-	names = _area_names({c for r in rows for c in (r.woreda_code, r.zone, r.region)})
+	codes = [c for c in {c for r in rows for c in (r.area_code, r.zone, r.region)} if c]
+	names = (
+		dict(
+			frappe.get_all(
+				"OAN Area", filters={"name": ["in", codes]}, fields=["name", "area_name"], as_list=True
+			)
+		)
+		if codes
+		else {}
+	)
 	return [
 		{
-			"woreda_code": r.woreda_code,
-			"woreda": names.get(r.woreda_code, r.woreda_code),
+			"area_code": r.area_code,
+			"area": names.get(r.area_code, r.area_code),
 			"zone": r.zone,
 			"zone_name": names.get(r.zone),
 			"region": r.region,
@@ -231,22 +222,24 @@ def _estimate(doc, plan: list[dict], en: dict, am: dict) -> dict:
 
 
 def _actions(doc) -> dict:
-	roles = set(frappe.get_roles())
 	user = frappe.session.user
-	manager, approver = MANAGER in roles, APPROVER in roles
+	can_write = frappe.has_permission(DOCTYPE, "write", doc=doc)
+	can_create = frappe.has_permission(DOCTYPE, "create")
+	can_delete = frappe.has_permission(DOCTYPE, "delete", doc=doc)
+	can_read = frappe.has_permission(DOCTYPE, "read", doc=doc)
 	status = doc.status
 	return {
-		"can_edit": manager and status in EDITABLE,
-		"can_submit": manager and status in EDITABLE,
-		"can_approve": approver and status == "Submitted" and user != doc.maker,
-		"can_reject": approver and status == "Submitted",
-		"cannot_approve_own": approver and status == "Submitted" and user == doc.maker,
-		"can_pause": bool(roles & {MANAGER, APPROVER}) and status == "Running",
-		"can_resume": bool(roles & {MANAGER, APPROVER}) and status == "Paused",
-		"can_cancel": approver and status in ("Approved", "Running", "Paused"),
-		"can_delete": manager and status == "Draft" and not doc.ever_submitted,
-		"can_duplicate": manager,
-		"can_reorder": manager and status in EDITABLE,
+		"can_edit": can_write and status in EDITABLE,
+		"can_submit": can_write and status in EDITABLE,
+		"can_approve": can_read and status == "Submitted" and user != doc.maker,
+		"can_reject": can_read and status == "Submitted",
+		"cannot_approve_own": can_read and status == "Submitted" and user == doc.maker,
+		"can_pause": can_read and status == "Running",
+		"can_resume": can_read and status == "Paused",
+		"can_cancel": can_read and status in ("Approved", "Running", "Paused"),
+		"can_delete": can_delete and status == "Draft" and not doc.ever_submitted,
+		"can_duplicate": can_create,
+		"can_reorder": can_write and status in EDITABLE,
 	}
 
 
@@ -270,9 +263,7 @@ def _detail(doc) -> dict:
 		"sending_from": text(doc.sending_from),
 		"sending_to": text(doc.sending_to),
 		"areas": {
-			"region": doc.area_region,
-			"zones": [r.zone for r in doc.area_zones or []],
-			"woredas": [r.woreda for r in doc.area_woredas or []],
+			"selected": [r.area for r in doc.areas or []],
 			"note": doc.area_note,
 			"order_set_by_hand": bool(doc.woreda_order_custom),
 		},
@@ -291,25 +282,6 @@ def _detail(doc) -> dict:
 	}
 
 
-def _summary(row, totals: dict, picks: dict | None = None) -> dict:
-	return {
-		"name": row.name,
-		"campaign_name": row.campaign_name,
-		"status": row.status,
-		"purpose": row.purpose,
-		"audience": row.audience,
-		"sponsor": row.sponsor,
-		"maker": row.maker,
-		"start_time": iso(row.start_time),
-		# A campaign without a start time starts at the first wave run after approval.
-		"approved_on": iso(row.get("approved_on")),
-		"modified": iso(row.modified),
-		"totals": totals,
-		"zones": (picks or {}).get("zones", 0),
-		"woredas": (picks or {}).get("woredas", 0),
-	}
-
-
 def _get(name: str):
 	if not frappe.db.exists(DOCTYPE, name):
 		frappe.throw(_("Campaign {0} not found.").format(name), frappe.DoesNotExistError)
@@ -320,24 +292,18 @@ def _get(name: str):
 
 def _apply(doc, values: dict) -> None:
 	"""Content fields and area picks onto the document. Workflow fields are not accepted."""
-	for field in CONTENT:
-		if field in values:
-			value = values[field]
-			if isinstance(value, dt.datetime) and value.tzinfo is not None:
-				value = _to_system_time(value)
-			doc.set(field, value)
-	if "area_zones" in values:
-		doc.set("area_zones", [{"zone": c} for c in values["area_zones"] or []])
-	if "area_woredas" in values:
-		doc.set("area_woredas", [{"woreda": c} for c in values["area_woredas"] or []])
-
-
-def _to_system_time(value: dt.datetime) -> dt.datetime:
 	from zoneinfo import ZoneInfo
 
 	from frappe.utils import get_system_timezone
 
-	return value.astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None)
+	for field in CONTENT:
+		if field in values:
+			value = values[field]
+			if isinstance(value, dt.datetime) and value.tzinfo is not None:
+				value = value.astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None)
+			doc.set(field, value)
+	if "areas" in values:
+		doc.set("areas", [{"area": c} for c in values["areas"] or []])
 
 
 def _move(name: str, method: str, *args) -> dict:
@@ -352,7 +318,6 @@ def _move(name: str, method: str, *args) -> dict:
 
 @route("/campaigns", methods=("GET",), summary="List campaigns", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(ListCampaigns)
 @api_doc(
 	summary="List campaigns",
@@ -400,21 +365,37 @@ def list_campaigns(**kwargs):
 	)
 	names = [r.name for r in rows]
 	totals = {name: dict.fromkeys(TOTALS, 0) for name in names}
-	picks = {name: {"zones": 0, "woredas": 0} for name in names}
+	picks = dict.fromkeys(names, 0)
 	if rows:
 		for w in frappe.get_all(
-			WOREDA_ROW, filters={"campaign": ["in", names]}, fields=["campaign", *TOTALS]
+			TARGET_AREA, filters={"campaign": ["in", names]}, fields=["campaign", *TOTALS]
 		):
 			for field in TOTALS:
 				totals[w.campaign][field] += cint(w.get(field))
-		for child, key in (("Campaign Area Zone", "zones"), ("Campaign Area Woreda", "woredas")):
-			for parent in frappe.get_all(
-				child, filters={"parenttype": DOCTYPE, "parent": ["in", names]}, pluck="parent"
-			):
-				picks[parent][key] += 1
+		for parent in frappe.get_all(
+			"Campaign Area", filters={"parenttype": DOCTYPE, "parent": ["in", names]}, pluck="parent"
+		):
+			picks[parent] += 1
 	return success_response(
 		data={
-			"campaigns": [_summary(r, totals[r.name], picks[r.name]) for r in rows],
+			"campaigns": [
+				{
+					"name": r.name,
+					"campaign_name": r.campaign_name,
+					"status": r.status,
+					"purpose": r.purpose,
+					"audience": r.audience,
+					"sponsor": r.sponsor,
+					"maker": r.maker,
+					"start_time": iso(r.start_time),
+					# A campaign without a start time starts at the first wave run after approval.
+					"approved_on": iso(r.get("approved_on")),
+					"modified": iso(r.modified),
+					"totals": totals[r.name],
+					"areas": picks[r.name],
+				}
+				for r in rows
+			],
 			"status_counts": counts,
 		},
 		message=_("Campaigns retrieved"),
@@ -439,14 +420,14 @@ def area_campaigns(region=None, zones=None, woredas=None) -> set[str] | None:
 	The narrowest filter given wins: woredas, else zones, else the region."""
 	zones, woredas = _codes(zones), _codes(woredas)
 	if woredas:
-		where = {"woreda_code": ["in", woredas]}
+		where = {"area_code": ["in", woredas]}
 	elif zones:
 		where = {"zone": ["in", zones]}
 	elif region:
 		where = {"region": region}
 	else:
 		return None
-	return set(frappe.get_all(WOREDA_ROW, filters=where, pluck="campaign"))
+	return set(frappe.get_all(TARGET_AREA, filters=where, pluck="campaign"))
 
 
 def campaign_filters(query) -> tuple[dict | None, dict | None]:
@@ -471,7 +452,6 @@ def campaign_filters(query) -> tuple[dict | None, dict | None]:
 
 @route("/campaigns", methods=("POST",), status=201, summary="Create a campaign", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(CreateCampaign, exclude_unset=True)
 @api_doc(
 	summary="Create a campaign",
@@ -487,7 +467,6 @@ def create_campaign(**kwargs):
 
 @route("/campaigns/<name>", methods=("GET",), summary="Get a campaign", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(CampaignRef)
 @api_doc(
 	summary="Get a campaign",
@@ -503,7 +482,6 @@ def get_campaign(**kwargs):
 
 @route("/campaigns/<name>", methods=("PATCH",), summary="Save a campaign draft", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(UpdateCampaign, exclude_unset=True)
 @api_doc(
 	summary="Save a campaign draft",
@@ -524,7 +502,6 @@ def update_campaign(name: str, **kwargs):
 
 @route("/campaigns/<name>", methods=("DELETE",), summary="Delete a draft", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(CampaignRef)
 @api_doc(summary="Delete a draft", description="Only a Draft that was never submitted.", tags=TAGS)
 def delete_campaign(**kwargs):
@@ -536,7 +513,6 @@ def delete_campaign(**kwargs):
 
 @route("/campaigns/<name>/duplicate", methods=("POST",), status=201, summary="Duplicate", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(CampaignRef)
 @api_doc(summary="Duplicate a campaign", description="A new Draft with this campaign's messages.", tags=TAGS)
 def duplicate_campaign(**kwargs):
@@ -548,10 +524,9 @@ def duplicate_campaign(**kwargs):
 # ------------------------------------------------------------------ life cycle
 
 
-def _life_cycle(path: str, method: str, summary: str, description: str, roles: list[str]):
+def _life_cycle(path: str, method: str, summary: str, description: str):
 	@route(f"/campaigns/<name>/{path}", methods=("POST",), summary=summary, tier=TIER_WRITE)
 	@handle_api_errors
-	@require_role(roles)
 	@validate_request(CampaignRef)
 	@api_doc(summary=summary, description=description, tags=TAGS)
 	def endpoint(**kwargs):
@@ -568,27 +543,22 @@ submit_campaign = _life_cycle(
 	"Submit for approval",
 	"Draft or Rejected to Submitted. Refused if a message is empty, over the allowed SMS parts, "
 	+ "or uses {bot_link} with no bot link.",
-	[MANAGER],
 )
 approve_campaign = _life_cycle(
 	"approve",
 	"approve",
 	"Approve",
 	"Submitted to Approved. The maker cannot approve their own campaign.",
-	[APPROVER],
 )
-pause_campaign = _life_cycle(
-	"pause", "pause", "Pause", "Running to Paused: no new SMS are queued.", [MANAGER, APPROVER]
-)
-resume_campaign = _life_cycle("resume", "resume", "Resume", "Paused to Running.", [MANAGER, APPROVER])
+pause_campaign = _life_cycle("pause", "pause", "Pause", "Running to Paused: no new SMS are queued.")
+resume_campaign = _life_cycle("resume", "resume", "Resume", "Paused to Running.")
 cancel_campaign = _life_cycle(
-	"cancel", "cancel_campaign", "Cancel", "Approved, Running or Paused to Cancelled.", [APPROVER]
+	"cancel", "cancel_campaign", "Cancel", "Approved, Running or Paused to Cancelled."
 )
 
 
 @route("/campaigns/<name>/reject", methods=("POST",), summary="Reject", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([APPROVER])
 @validate_request(RejectCampaign)
 @api_doc(summary="Reject", description="Submitted to Rejected. The reason is shown to the maker.", tags=TAGS)
 def reject_campaign(**kwargs):
@@ -599,7 +569,6 @@ def reject_campaign(**kwargs):
 
 @route("/campaigns/<name>/woreda-order", methods=("PUT",), summary="Set the wave order", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(WoredaOrder)
 @api_doc(
 	summary="Set the wave order",
@@ -620,7 +589,6 @@ def set_woreda_order(**kwargs):
 
 @route("/campaigns/<name>/statistics", methods=("GET",), summary="Campaign statistics", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(StatisticsQuery)
 @api_doc(
 	summary="Campaign statistics",
@@ -640,7 +608,6 @@ def get_campaign_statistics(**kwargs):
 
 @route("/campaigns/<name>/qr", methods=("GET",), summary="QR code", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(CampaignRef)
 @api_doc(
 	summary="QR code",
@@ -660,7 +627,6 @@ def get_qr(**kwargs):
 	response_types=("image/png", "image/svg+xml"),
 )
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(QrDownload)
 @api_doc(
 	summary="Download the QR code",

@@ -48,11 +48,11 @@ class FakePeople:
 	def __init__(self, audience):
 		self.audience = audience
 
-	def page(self, woreda_code, cursor, page_size):
-		FakePeople.calls.append((self.audience, woreda_code, cursor, page_size))
+	def page(self, area_code, cursor, page_size):
+		FakePeople.calls.append((self.audience, area_code, cursor, page_size))
 		if FakePeople.fail:
 			raise FakePeople.fail
-		items = FakePeople.rows.get(woreda_code, [])
+		items = FakePeople.rows.get(area_code, [])
 		start = int(cursor or 0)
 		chunk = items[start : start + page_size]
 		nxt = str(start + page_size) if start + page_size < len(items) else None
@@ -116,7 +116,12 @@ class WavesTestBase(unittest.TestCase):
 			if isinstance(code, tuple):
 				code, order = code
 			frappe.get_doc(
-				{"doctype": "Campaign Woreda", "campaign": doc.name, "woreda_code": code, "wave_order": order}
+				{
+					"doctype": "Campaign Target Area",
+					"campaign": doc.name,
+					"area_code": code,
+					"wave_order": order,
+				}
 			).insert(ignore_permissions=True)
 		return doc.name
 
@@ -124,7 +129,7 @@ class WavesTestBase(unittest.TestCase):
 		return waves.run_campaign(name, self.settings, when or at(10))
 
 	def woreda(self, name, code=W1):
-		return frappe.get_doc("Campaign Woreda", {"campaign": name, "woreda_code": code})
+		return frappe.get_doc("Campaign Target Area", {"campaign": name, "area_code": code})
 
 	def recipients(self, name):
 		return frappe.get_all(
@@ -137,7 +142,7 @@ class WavesTestBase(unittest.TestCase):
 				"language",
 				"oan_message",
 				"sms_parts",
-				"woreda_code",
+				"area_code",
 			],
 			order_by="person_reference",
 		)
@@ -348,7 +353,7 @@ class TestRegistrationEvent(WavesTestBase):
 			"person_reference": f"FR-E-{n:04d}",
 			"phone": f"+251900000{n:03d}",
 			"language": "en",
-			"woreda_code": W1,
+			"area_code": W1,
 			**values,
 		}
 
@@ -387,10 +392,10 @@ class TestRegistrationEvent(WavesTestBase):
 		self.assertEqual(len(self.queued), 1)
 
 	def test_event_without_phone_and_without_woreda(self):
-		out = self.post(self.event(103, phone=None, woreda_code=None))
+		out = self.post(self.event(103, phone=None, area_code=None))
 		self.assertEqual(out["result"], "no_phone")
 		self.assertEqual(self.queued, [])
-		out = self.post(self.event(104, woreda_code=None, language="am"))
+		out = self.post(self.event(104, area_code=None, language="am"))
 		self.assertEqual(
 			self.queued[0]["source_reference"], f"campaign:{self.always_on}:woreda:none:{out['recipient']}"
 		)
@@ -452,7 +457,7 @@ class TestRegistrationEvent(WavesTestBase):
 			self.event(107, event_id=""),
 			self.event(107, audience="Farmer-ish"),
 			self.event(107, person_reference=None),
-			self.event(107, woreda_code="bad code"),
+			self.event(107, area_code="bad code"),
 			{**self.event(107), "name": "x"},
 		):
 			with self.assertRaises(api.BadEvent):

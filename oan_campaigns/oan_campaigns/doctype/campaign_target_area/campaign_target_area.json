@@ -5,7 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "campaign",
-  "woreda_code",
+  "area_code",
   "zone",
   "region",
   "estimated_people",
@@ -40,9 +40,9 @@
    "in_standard_filter": 1
   },
   {
-   "fieldname": "woreda_code",
+   "fieldname": "area_code",
    "fieldtype": "Data",
-   "label": "Woreda Code",
+   "label": "Area Code",
    "reqd": 1,
    "in_list_view": 1
   },
@@ -184,7 +184,7 @@
    "fieldname": "failures",
    "fieldtype": "Table",
    "label": "Failures by Gateway Code",
-   "options": "Campaign Woreda Failure",
+   "options": "Campaign Area Failure",
    "read_only": 1
   },
   {
@@ -208,7 +208,7 @@
  "modified": "2026-11-27 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "OAN Campaigns",
- "name": "Campaign Woreda",
+ "name": "Campaign Target Area",
  "owner": "Administrator",
  "permissions": [
   {

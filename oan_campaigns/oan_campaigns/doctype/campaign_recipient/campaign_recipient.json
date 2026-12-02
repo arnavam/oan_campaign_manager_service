@@ -5,7 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "campaign",
-  "woreda_code",
+  "area_code",
   "person_reference",
   "language",
   "state",
@@ -26,9 +26,9 @@
    "in_standard_filter": 1
   },
   {
-   "fieldname": "woreda_code",
+   "fieldname": "area_code",
    "fieldtype": "Data",
-   "label": "Woreda Code",
+   "label": "Area Code",
    "in_list_view": 1,
    "in_standard_filter": 1
   },

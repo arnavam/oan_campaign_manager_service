@@ -25,7 +25,6 @@ from oan_auth_service.api.utils import (
 	api_doc,
 	handle_api_errors,
 	page_meta,
-	require_role,
 	success_response,
 	validate_request,
 )
@@ -33,9 +32,6 @@ from pydantic import Field
 
 from oan_campaigns import messages
 from oan_campaigns.rest.v1._common import (
-	APPROVER,
-	MANAGER,
-	READ_ROLES,
 	TIER_READ,
 	TIER_WRITE,
 	Body,
@@ -74,12 +70,6 @@ class TemplateRef(Body):
 	name: Name
 
 
-def _status(row) -> str:
-	if row.approved:
-		return "Approved"
-	return "Submitted" if row.submitted else "Draft"
-
-
 def _record(row) -> dict:
 	measured = messages.measure(messages.fill(row.text))
 	return {
@@ -87,7 +77,7 @@ def _record(row) -> dict:
 		"template_name": row.template_name,
 		"language": row.language,
 		"text": row.text,
-		"status": _status(row),
+		"status": "Approved" if row.approved else ("Submitted" if row.submitted else "Draft"),
 		"characters": measured["characters"],
 		"sms_parts": measured["parts"],
 		"submitted_by": row.submitted_by,
@@ -123,7 +113,6 @@ FIELDS = [
 
 @route("/campaign-templates", methods=("GET",), summary="List templates", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(ListTemplates)
 @api_doc(
 	summary="List templates",
@@ -132,6 +121,7 @@ FIELDS = [
 	tags=TAGS,
 )
 def list_templates(**kwargs):
+	frappe.has_permission(DOCTYPE, "read", throw=True)
 	query = ListTemplates(**kwargs)
 	filters: dict = {}
 	if query.language:
@@ -162,10 +152,10 @@ def list_templates(**kwargs):
 
 @route("/campaign-templates", methods=("POST",), status=201, summary="Create a template", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(CreateTemplate)
 @api_doc(summary="Create a template", description="A new Draft template.", tags=TAGS)
 def create_template(**kwargs):
+	frappe.has_permission(DOCTYPE, "create", throw=True)
 	template_name = kwargs["template_name"]
 	language = kwargs["language"]
 	text = kwargs["text"]
@@ -181,17 +171,16 @@ def create_template(**kwargs):
 
 @route("/campaign-templates/<name>", methods=("GET",), summary="Get a template", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(TemplateRef)
 @api_doc(summary="Get a template", tags=TAGS)
 def get_template(**kwargs):
+	frappe.has_permission(DOCTYPE, "read", throw=True)
 	name = kwargs["name"]
 	return success_response(data={"template": _record(_get(name))}, message=_("Template retrieved"))
 
 
 @route("/campaign-templates/<name>", methods=("PATCH",), summary="Edit a template", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(UpdateTemplate, exclude_unset=True)
 @api_doc(
 	summary="Edit a template",
@@ -199,6 +188,7 @@ def get_template(**kwargs):
 	tags=TAGS,
 )
 def update_template(name: str, **kwargs):
+	frappe.has_permission(DOCTYPE, "write", throw=True)
 	if not kwargs:
 		frappe.throw(_("No fields to update."))
 	doc = _get(name)
@@ -209,10 +199,10 @@ def update_template(name: str, **kwargs):
 
 @route("/campaign-templates/<name>", methods=("DELETE",), summary="Delete a template", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(TemplateRef)
 @api_doc(summary="Delete a template", description="Refused while a campaign links to it.", tags=TAGS)
 def delete_template(**kwargs):
+	frappe.has_permission(DOCTYPE, "delete", throw=True)
 	name = kwargs["name"]
 	_get(name)
 	frappe.delete_doc(DOCTYPE, name)
@@ -221,10 +211,10 @@ def delete_template(**kwargs):
 
 @route("/campaign-templates/<name>/submit", methods=("POST",), summary="Submit a template", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([MANAGER])
 @validate_request(TemplateRef)
 @api_doc(summary="Submit a template for approval", tags=TAGS)
 def submit_template(**kwargs):
+	frappe.has_permission(DOCTYPE, "write", throw=True)
 	name = kwargs["name"]
 	doc = _get(name)
 	doc.submit_for_approval()
@@ -234,7 +224,6 @@ def submit_template(**kwargs):
 
 @route("/campaign-templates/<name>/approve", methods=("POST",), summary="Approve a template", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([APPROVER])
 @validate_request(TemplateRef)
 @api_doc(summary="Approve a template", description="Approved once; it can then be picked.", tags=TAGS)
 def approve_template(**kwargs):
@@ -247,7 +236,6 @@ def approve_template(**kwargs):
 
 @route("/campaign-templates/<name>/reject", methods=("POST",), summary="Reject a template", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([APPROVER])
 @validate_request(TemplateRef)
 @api_doc(summary="Reject a template", description="A submitted template goes back to Draft.", tags=TAGS)
 def reject_template(**kwargs):

@@ -13,19 +13,7 @@ frappe.ui.form.on("OAN Campaign", {
 				filters: { approved: 1, language: l.language },
 			}));
 		}
-		// Areas: the Region filter narrows the zones; the zones (or the region) narrow the woredas.
-		frm.set_query("area_region", () => ({ filters: { level: "Region", active: 1 } }));
-		frm.set_query("area_zones", () => ({
-			query: "oan_campaigns.areas.zone_query",
-			filters: { region: frm.doc.area_region || "" },
-		}));
-		frm.set_query("area_woredas", () => ({
-			query: "oan_campaigns.areas.woreda_query",
-			filters: {
-				region: frm.doc.area_region || "",
-				zones: (frm.doc.area_zones || []).map((r) => r.zone),
-			},
-		}));
+		frm.set_query("areas", () => ({ filters: { active: 1 } }));
 	},
 
 	add_statistics_and_qr_buttons(frm) {

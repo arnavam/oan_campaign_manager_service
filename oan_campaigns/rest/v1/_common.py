@@ -10,12 +10,6 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 route = prefixed("/api/v1")
 
-MANAGER = "Campaign Manager"
-APPROVER = "Campaign Approver"
-VIEWER = "Campaign Viewer"
-SYSTEM_MANAGER = "System Manager"
-READ_ROLES = [MANAGER, APPROVER, VIEWER, SYSTEM_MANAGER]
-
 # Gateway throttling tiers (the APISIX generator maps each to a rate limit).
 TIER_PUBLIC = "public-reference"
 TIER_READ = "campaigns-read"

@@ -18,15 +18,14 @@ from frappe.utils import cint, getdate, now_datetime
 from oan_auth_service.api.utils import (
 	api_doc,
 	handle_api_errors,
-	require_role,
 	success_response,
 	validate_request,
 )
 from pydantic import Field
 
 from oan_campaigns import statistics
-from oan_campaigns.rest.v1._common import READ_ROLES, TIER_READ, Body, Text, route
-from oan_campaigns.rest.v1.campaigns import DOCTYPE, WOREDA_ROW, _statuses, campaign_filters
+from oan_campaigns.rest.v1._common import TIER_READ, Body, Text, route
+from oan_campaigns.rest.v1.campaigns import DOCTYPE, TARGET_AREA, _statuses, campaign_filters
 
 BREAKDOWN = ("targeted", "no_phone", "skipped", "queued", "sent", "delivered", "failed", "expired")
 TREND_DAYS = 14
@@ -65,7 +64,6 @@ def _empty() -> dict:
 
 @route("/campaign-statistics", methods=("GET",), summary="Home analytics", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(OverviewQuery)
 @api_doc(
 	summary="Home analytics",
@@ -77,6 +75,7 @@ def _empty() -> dict:
 	tags=["Campaigns"],
 )
 def get_overview(**kwargs):
+	frappe.has_permission("OAN Campaign", "read", throw=True)
 	query = OverviewQuery(**kwargs)
 	filters, or_filters = campaign_filters(query)
 	if filters is None:
@@ -102,13 +101,13 @@ def get_overview(**kwargs):
 		[w for w in (query.woredas or "").split(",") if w.strip()],
 	)
 	if woredas:
-		where["woreda_code"] = ["in", [w.strip() for w in woredas]]
+		where["area_code"] = ["in", [w.strip() for w in woredas]]
 	elif zones:
 		where["zone"] = ["in", [z.strip() for z in zones]]
 	elif query.region:
 		where["region"] = query.region
 	rows = frappe.get_all(
-		WOREDA_ROW, filters=where, fields=["name", "campaign", "woreda_code", *statistics.TABLE_FIELDS]
+		TARGET_AREA, filters=where, fields=["name", "campaign", "area_code", *statistics.TABLE_FIELDS]
 	)
 
 	breakdown = {f: sum(cint(r.get(f)) for r in rows) for f in BREAKDOWN}
@@ -116,8 +115,8 @@ def get_overview(**kwargs):
 	failures: dict[tuple[str, str], int] = defaultdict(int)
 	if rows:
 		for f in frappe.get_all(
-			"Campaign Woreda Failure",
-			filters={"parenttype": WOREDA_ROW, "parent": ["in", [r.name for r in rows]]},
+			"Campaign Area Failure",
+			filters={"parenttype": TARGET_AREA, "parent": ["in", [r.name for r in rows]]},
 			fields=["failure_code", "provider_status", "count"],
 		):
 			failures[(f.failure_code or "", f.provider_status or "")] += cint(f.count)
@@ -134,7 +133,7 @@ def get_overview(**kwargs):
 	by_day: dict[str, list[int]] = defaultdict(lambda: [0, 0])
 	codes_by_campaign: dict[str, list[str]] = defaultdict(list)
 	for r in rows:
-		codes_by_campaign[r.campaign].append(r.woreda_code)
+		codes_by_campaign[r.campaign].append(r.area_code)
 	for campaign, codes in codes_by_campaign.items():
 		for day in statistics.daily(campaign, codes):
 			if day["day"] >= since:

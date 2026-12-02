@@ -40,9 +40,9 @@ class StatisticsTestBase(CampaignTestBase):
 			zone = frappe.db.get_value("OAN Area", code, "parent_oan_area")
 			row = frappe.get_doc(
 				{
-					"doctype": "Campaign Woreda",
+					"doctype": "Campaign Target Area",
 					"campaign": campaign,
-					"woreda_code": code,
+					"area_code": code,
 					"zone": zone,
 					"region": frappe.db.get_value("OAN Area", zone, "parent_oan_area"),
 					"wave_order": order,
@@ -91,7 +91,7 @@ class StatisticsTestBase(CampaignTestBase):
 				"doctype": "Campaign Recipient",
 				"name": f"CR-ST-{n:05d}",
 				"campaign": campaign,
-				"woreda_code": woreda,
+				"area_code": woreda,
 				"person_reference": f"FR-ST-{n:05d}",
 				"language": "Amharic",
 				"state": "No Phone" if no_phone else "Queued",
@@ -102,7 +102,7 @@ class StatisticsTestBase(CampaignTestBase):
 		).db_insert()
 
 	def row(self, campaign, code):
-		return frappe.get_doc("Campaign Woreda", {"campaign": campaign, "woreda_code": code})
+		return frappe.get_doc("Campaign Target Area", {"campaign": campaign, "area_code": code})
 
 	def fixture(self):
 		name = self.campaign()
@@ -181,9 +181,7 @@ class TestFilters(StatisticsTestBase):
 		self.assertEqual(get(name, region=R1)["totals"]["delivered"], 4)
 		self.assertEqual(get(name, region=R2)["totals"]["delivered"], 1)
 		zone = get(name, zones=[Z1])
-		self.assertEqual(
-			([r["woreda_code"] for r in zone["rows"]], zone["totals"]["delivered"]), ([W1, W2], 2)
-		)
+		self.assertEqual(([r["area_code"] for r in zone["rows"]], zone["totals"]["delivered"]), ([W1, W2], 2))
 		self.assertEqual(get(name, zones=f'["{Z2}"]')["totals"]["delivered"], 2)  # as the page sends it
 		self.assertEqual(get(name, zones=[Z1], woredas=[W2])["totals"]["delivered"], 1)
 		self.assertEqual(sum(d["delivered"] for d in get(name, zones=[Z2])["daily"]), 2)
@@ -272,7 +270,7 @@ class TestAccessAndExport(StatisticsTestBase):
 		statistics.export_woredas(name, zones=[Z1])
 		self.assertEqual(frappe.response["type"], "download")
 		lines = frappe.response["filecontent"].splitlines()
-		self.assertTrue(lines[0].startswith("woreda_code,woreda,zone,state,skipped,targeted"))
+		self.assertTrue(lines[0].startswith("area_code,woreda,zone,state,skipped,targeted"))
 		self.assertTrue(lines[-1].startswith("TOTAL"))
 		statistics.export_usage()
 		self.assertTrue(

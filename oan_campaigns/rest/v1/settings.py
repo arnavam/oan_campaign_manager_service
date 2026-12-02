@@ -19,14 +19,13 @@ from frappe.utils import cint
 from oan_auth_service.api.utils import (
 	api_doc,
 	handle_api_errors,
-	require_role,
 	success_response,
 	validate_request,
 )
 from pydantic import Field
 
 from oan_campaigns.clients import SETTINGS
-from oan_campaigns.rest.v1._common import SYSTEM_MANAGER, TIER_READ, TIER_WRITE, Body, Text, iso, route, text
+from oan_campaigns.rest.v1._common import TIER_READ, TIER_WRITE, Body, Text, iso, route, text
 
 SECRETS = ("keycloak_client_secret", "master_data_token", "event_token")
 PLAIN = (
@@ -99,15 +98,14 @@ def _data() -> dict:
 
 @route("/campaign-settings", methods=("GET",), summary="Get the settings", tier=TIER_READ)
 @handle_api_errors
-@require_role([SYSTEM_MANAGER])
 @api_doc(summary="Get the settings", description="Secrets show only whether they are set.", tags=TAGS)
 def get_settings():
+	frappe.has_permission(SETTINGS, "read", throw=True)
 	return success_response(data=_data(), message=_("Settings retrieved"))
 
 
 @route("/campaign-settings", methods=("PATCH",), summary="Update the settings", tier=TIER_WRITE)
 @handle_api_errors
-@require_role([SYSTEM_MANAGER])
 @validate_request(UpdateSettings, exclude_unset=True)
 @api_doc(
 	summary="Update the settings",
@@ -115,6 +113,7 @@ def get_settings():
 	tags=TAGS,
 )
 def update_settings(**kwargs):
+	frappe.has_permission(SETTINGS, "write", throw=True)
 	if not kwargs:
 		frappe.throw(_("No fields to update."))
 	doc = frappe.get_single(SETTINGS)

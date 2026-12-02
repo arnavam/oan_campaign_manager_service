@@ -9,7 +9,7 @@ Endpoints, by Campaign Manager screen
     templates     Templates and New template (/api/v1/campaign-templates...)
     reference     areas picker and sync, sponsors (clients), message count and preview,
                   notifications, health (/api/v1/campaign-areas, /api/v1/campaign-sponsors,
-                  /api/v1/campaign-messages, /api/v1/campaign-notifications)
+                  /api/v1/campaign-messages)
     usage         Usage (/api/v1/campaign-usage)
     settings      Settings (/api/v1/campaign-settings)
 """

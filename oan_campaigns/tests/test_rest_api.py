@@ -99,7 +99,6 @@ class TestRoutes(ApiTestBase):
 			("/api/v1/campaign-areas/sync", "POST"),
 			("/api/v1/campaign-sponsors", "GET"),
 			("/api/v1/campaign-messages/count", "POST"),
-			("/api/v1/campaign-notifications", "GET"),
 			("/api/v1/campaign-usage", "GET"),
 			("/api/v1/campaign-settings", "GET"),
 			("/api/v1/campaign-settings", "PATCH"),
@@ -320,19 +319,19 @@ class TestReferenceApi(ApiTestBase):
 	def test_notifications_for_approver_and_maker(self):
 		as_user(MAKER)
 		name = new_campaign()["name"]
-		ok(campaigns.submit_campaign(name=name))
-		self.assertNotIn(
-			name, [n["campaign"] for n in ok(reference.list_notifications())["notifications"]]
-		)  # not the maker's own approval request
+		with mock.patch("oan_auth_service.api.v1.notifications.notify_users") as notify:
+			ok(campaigns.submit_campaign(name=name))
+		notify.assert_called_once()
 		as_user(CHECKER)
-		waiting = ok(reference.list_notifications())["notifications"]
-		self.assertIn(("waiting_for_approval", name), [(n["kind"], n["campaign"]) for n in waiting])
-		ok(campaigns.reject_campaign(name=name, reason="Please shorten"))
-		as_user(MAKER)
-		mine = ok(reference.list_notifications())["notifications"]
-		self.assertIn(("campaign_rejected", name), [(n["kind"], n["campaign"]) for n in mine])
-		as_user(MAKER2)
-		self.assertNotIn(name, [n["campaign"] for n in ok(reference.list_notifications())["notifications"]])
+		with mock.patch("oan_auth_service.api.v1.notifications.notify_users") as notify:
+			ok(campaigns.reject_campaign(name=name, reason="Please shorten"))
+		notify.assert_called_once_with(
+			[MAKER],
+			mock.ANY,
+			message="Please shorten",
+			doctype="OAN Campaign",
+			docname=name,
+		)
 
 	def test_areas_and_sync_roles(self):
 		as_user(VIEWER)
@@ -407,8 +406,7 @@ class TestHomeApi(ApiTestBase):
 		as_user(maker)
 		return new_campaign(
 			campaign_name=name,
-			area_zones=list(zones),
-			area_woredas=list(woredas),
+			areas=[*zones, *woredas],
 		)["name"]
 
 	def test_list_area_filters_status_counts_and_pick_counts(self):
@@ -420,7 +418,7 @@ class TestHomeApi(ApiTestBase):
 		as_user(VIEWER)
 		data = ok(campaigns.list_campaigns(region=R1))
 		self.assertEqual([c["name"] for c in data["campaigns"]], [one])
-		self.assertEqual((data["campaigns"][0]["zones"], data["campaigns"][0]["woredas"]), (1, 0))
+		self.assertEqual(data["campaigns"][0]["areas"], 1)
 		self.assertEqual(ok(campaigns.list_campaigns(woredas=W1))["campaigns"][0]["name"], one)
 		both = ok(campaigns.list_campaigns(search="Area", status="Submitted"))
 		self.assertEqual([c["name"] for c in both["campaigns"]], [two])
@@ -435,7 +433,7 @@ class TestHomeApi(ApiTestBase):
 
 		name = self._campaign("Overview one", zones=[Z1])
 		frappe.set_user("Administrator")
-		rows = frappe.get_all("Campaign Woreda", filters={"campaign": name}, pluck="name")
+		rows = frappe.get_all("Campaign Target Area", filters={"campaign": name}, pluck="name")
 		self.assertEqual(len(rows), 2)
 		for row, numbers in zip(
 			rows,
@@ -445,7 +443,7 @@ class TestHomeApi(ApiTestBase):
 			),
 			strict=True,
 		):
-			frappe.db.set_value("Campaign Woreda", row, numbers)
+			frappe.db.set_value("Campaign Target Area", row, numbers)
 		as_user(VIEWER)
 		data = ok(overview.get_overview(region=R1))
 		self.assertEqual(data["campaigns"], 1)

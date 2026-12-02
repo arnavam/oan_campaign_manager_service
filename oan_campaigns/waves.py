@@ -36,7 +36,7 @@ from oan_campaigns import clients, messages
 from oan_campaigns.clients import ENGLISH, SETTINGS, Person, UpstreamError, language_of
 
 RECIPIENT = "Campaign Recipient"
-WOREDA = "Campaign Woreda"
+TARGET_AREA = "Campaign Target Area"
 LAST_RUN_KEY = "oan_campaigns:waves:last_run"
 LANGUAGE_CODES = {ENGLISH: "en", clients.AMHARIC: "am"}
 LOG_TITLE = "OAN Campaigns waves"
@@ -48,12 +48,6 @@ def resolve_language(language: str | None, settings=None) -> str:
 		settings = frappe.get_cached_doc(SETTINGS)
 	fallback = getattr(settings, "default_language", None) or clients.AMHARIC
 	return language_of(language, default=fallback) or fallback
-
-
-def source_reference(campaign: str, woreda_code: str | None, recipient: str) -> str:
-	"""``campaign:<campaign>:woreda:<code>:<recipient>``; the prefix lets the OAN Messaging
-	staff console filter one campaign's messages. ``none`` when no woreda is known."""
-	return f"campaign:{campaign}:woreda:{woreda_code or 'none'}:{recipient}"
 
 
 # ------------------------------------------------------------------ scheduler entry
@@ -133,7 +127,7 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 
 	# Statistics-only rows (registration events outside the plan) are not part of the waves.
 	woredas = frappe.get_all(
-		WOREDA, filters={"campaign": name, "events_only": 0}, fields=["name", "woreda_code", "state"]
+		TARGET_AREA, filters={"campaign": name, "events_only": 0}, fields=["name", "area_code", "state"]
 	)
 	if not woredas:
 		# Nothing planned (an always-on event campaign has no woredas): never completed.
@@ -151,20 +145,20 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 		return "no_bot_link"
 	try:
 		page = clients.people_client(doc.audience).page(
-			woreda.woreda_code, woreda.cursor or None, cint(settings.batch_size) or 500
+			woreda.area_code, woreda.cursor or None, cint(settings.batch_size) or 500
 		)
 	except UpstreamError as exc:
-		frappe.log_error(title=LOG_TITLE, message=f"{name} {woreda.woreda_code}: {exc.code}")
+		frappe.log_error(title=LOG_TITLE, message=f"{name} {woreda.area_code}: {exc.code}")
 		return "upstream_error"
 
 	counts = {"targeted": 0, "no_phone": 0, "skipped": 0, "queued": 0}
 	refs = [p.reference for p in page.people]
 	invited = {
-		r.person_reference: r.woreda_code
+		r.person_reference: r.area_code
 		for r in frappe.get_all(
 			RECIPIENT,
 			filters={"campaign": name, "person_reference": ["in", refs or [""]]},
-			fields=["person_reference", "woreda_code"],
+			fields=["person_reference", "area_code"],
 		)
 	}
 	stopped = False
@@ -172,23 +166,23 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 		if person.reference in invited:
 			# Re-reading a page after a stop at the cap is not a skip: count only people
 			# invited elsewhere (another woreda or a registration event).
-			if invited[person.reference] != woreda.woreda_code:
+			if invited[person.reference] != woreda.area_code:
 				counts["skipped"] += 1
 			continue
 		text = texts[resolve_language(person.language, settings)]
 		if used + text["parts"] > cap:
 			stopped = True
 			break
-		invited[person.reference] = woreda.woreda_code
+		invited[person.reference] = woreda.area_code
 		counts["targeted"] += 1
-		state = invite(doc, person, woreda.woreda_code, text, now=now)
+		state = invite(doc, person, woreda.area_code, text, now=now)
 		if state == "Queued":
 			used += text["parts"]
 			counts["queued"] += 1
 		elif state == "No Phone":
 			counts["no_phone"] += 1
 
-	row = frappe.get_doc(WOREDA, woreda.name)
+	row = frappe.get_doc(TARGET_AREA, woreda.name)
 	row.flags.counts_writer = True
 	for field, value in counts.items():
 		row.set(field, cint(row.get(field)) + value)
@@ -207,7 +201,7 @@ def run_campaign(name: str, settings, now: datetime) -> str:
 def invite(
 	doc,
 	person: Person,
-	woreda_code: str | None,
+	area_code: str | None,
 	text: dict,
 	event_id: str | None = None,
 	now: datetime | None = None,
@@ -225,7 +219,7 @@ def invite(
 		{
 			"doctype": RECIPIENT,
 			"campaign": doc.name,
-			"woreda_code": woreda_code,
+			"area_code": area_code,
 			"person_reference": person.reference,
 			"language": person.language,
 			"state": "Pending" if phone else "No Phone",
@@ -246,7 +240,7 @@ def queue_row(doc, row, text: dict, now: datetime | None, phone: str | None = No
 		recipient=phone,
 		text=text["text"],
 		purpose="broadcast",
-		source_reference=source_reference(doc.name, row.woreda_code, row.name),
+		source_reference=f"campaign:{doc.name}:woreda:{row.area_code or 'none'}:{row.name}",
 		reference_doctype=RECIPIENT,
 		reference_name=row.name,
 		event="campaign",
@@ -319,13 +313,13 @@ def campaign_texts(doc, settings) -> dict[str, dict] | None:
 def next_woreda(campaign: str):
 	"""The first woreda not Done, in the campaign's order: wave_order (unset last), then code."""
 	rows = frappe.get_all(
-		WOREDA,
+		TARGET_AREA,
 		filters={"campaign": campaign, "state": ["!=", "Done"], "events_only": 0},
-		fields=["name", "woreda_code", "wave_order", "cursor", "state"],
+		fields=["name", "area_code", "wave_order", "cursor", "state"],
 	)
 	if not rows:
 		return None
-	return min(rows, key=lambda r: (cint(r.wave_order) or 10**9, r.woreda_code))
+	return min(rows, key=lambda r: (cint(r.wave_order) or 10**9, r.area_code))
 
 
 def daily_cap(doc, settings) -> int:

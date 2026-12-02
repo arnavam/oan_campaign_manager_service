@@ -57,20 +57,18 @@ class AreasTestBase(CampaignTestBase):
 		self.addCleanup(patcher.stop)
 
 	def campaign(self, zones=(), woredas=(), **values):
-		return self.new_campaign(
-			area_zones=[{"zone": z} for z in zones], area_woredas=[{"woreda": w} for w in woredas], **values
-		)
+		return self.new_campaign(areas=[{"area": a} for a in [*zones, *woredas]], **values)
 
 	def plan(self, name):
 		return frappe.get_all(
-			"Campaign Woreda",
+			"Campaign Target Area",
 			filters={"campaign": name},
-			fields=["woreda_code", "zone", "region", "wave_order", "added_by_sync", "state"],
+			fields=["area_code", "zone", "region", "wave_order", "added_by_sync", "state"],
 			order_by="wave_order asc",
 		)
 
 	def codes(self, name):
-		return [r.woreda_code for r in self.plan(name)]
+		return [r.area_code for r in self.plan(name)]
 
 
 class TestSync(AreasTestBase):
@@ -135,7 +133,7 @@ class TestPlan(AreasTestBase):
 	def test_zone_pick_expands_to_its_woredas(self):
 		doc = self.campaign(zones=[Z1])
 		plan = self.plan(doc.name)
-		self.assertEqual([r.woreda_code for r in plan], [W1, W2])
+		self.assertEqual([r.area_code for r in plan], [W1, W2])
 		self.assertEqual({(r.zone, r.region, r.state) for r in plan}, {(Z1, R1, "Waiting")})
 		self.enqueue.assert_called()  # the estimate of people is counted in the background
 
@@ -149,11 +147,10 @@ class TestPlan(AreasTestBase):
 		doc.set_woreda_order([W3, W1])
 		self.assertEqual(self.codes(doc.name), [W3, W1, W4, W2])
 		doc.reload()
-		doc.area_woredas = []
-		doc.area_zones = [r for r in doc.area_zones if r.zone != Z3]  # drop a zone: its woreda goes
+		doc.areas = [r for r in doc.areas if r.area != Z3]  # drop a zone: its woreda goes
 		doc.save()
 		self.assertEqual(self.codes(doc.name), [W3, W1, W2])
-		doc.append("area_zones", {"zone": Z3})  # add it back: with an order set by hand, it goes last
+		doc.append("areas", {"area": Z3})  # add it back: with an order set by hand, it goes last
 		doc.save()
 		self.assertEqual(self.codes(doc.name), [W3, W1, W2, W4])
 
@@ -166,23 +163,18 @@ class TestPlan(AreasTestBase):
 		frappe.db.set_value("OAN Campaign", doc.name, "status", "Running")
 		with self.assertRaises(frappe.ValidationError):
 			frappe.get_doc("OAN Campaign", doc.name).set_woreda_order([W2])
-		row = frappe.get_doc("Campaign Woreda", {"campaign": doc.name, "woreda_code": W2})
+		row = frappe.get_doc("Campaign Target Area", {"campaign": doc.name, "area_code": W2})
 		row.wave_order = 1
 		with self.assertRaises(frappe.ValidationError):  # nor through the row itself
 			row.save(ignore_permissions=True)
 
 	def test_changing_the_areas_after_approval_returns_to_draft(self):
 		doc = self.approved_campaign()
-		doc.append("area_zones", {"zone": Z1})
+		doc.append("areas", {"area": Z1})
 		doc.save()
 		doc.reload()
 		self.assertEqual(doc.status, "Draft")
 		self.assertEqual(self.codes(doc.name), [W1, W2])
-		doc = self.approved_campaign()
-		doc.area_region = R2  # the filter is not a pick: no new approval needed
-		doc.save()
-		doc.reload()
-		self.assertEqual(doc.status, "Approved")
 
 
 class TestSyncJoinsCampaigns(AreasTestBase):
@@ -195,7 +187,7 @@ class TestSyncJoinsCampaigns(AreasTestBase):
 		counts = areas.sync(FakeSource(tree(Woreda=[*tree()["Woreda"], new])))
 		self.assertEqual(counts["joined_campaigns"], 1)
 		plan = self.plan(running)
-		self.assertEqual([r.woreda_code for r in plan], [W4, W1, W2, "XT040303"])
+		self.assertEqual([r.area_code for r in plan], [W4, W1, W2, "XT040303"])
 		self.assertEqual((plan[-1].added_by_sync, plan[-1].state), (1, "Waiting"))
 		self.assertEqual(self.codes(by_woreda), [W1, W2])
 		comments = frappe.get_all(

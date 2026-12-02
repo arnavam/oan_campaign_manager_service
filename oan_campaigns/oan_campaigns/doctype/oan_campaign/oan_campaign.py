@@ -66,16 +66,13 @@ class OANCampaign(Document):
 	def on_trash(self):
 		if self.ever_submitted or self.status != "Draft":
 			frappe.throw(_("Only a draft that was never submitted can be deleted."))
-		frappe.db.delete("Campaign Woreda", {"campaign": self.name})
+		frappe.db.delete("Campaign Target Area", {"campaign": self.name})
 
 	def _areas_changed(self, before) -> bool:
-		"""The zone or woreda picks differ from the saved ones (the Region filter is not a pick)."""
+		"""The area picks differ from the saved ones."""
 
 		def picks(doc):
-			return (
-				sorted(r.zone for r in doc.get("area_zones") or []),
-				sorted(r.woreda for r in doc.get("area_woredas") or []),
-			)
+			return sorted(r.area for r in doc.get("areas") or [] if r.area)
 
 		return picks(self) != picks(before)
 
@@ -127,7 +124,7 @@ class OANCampaign(Document):
 		if self.status not in EDITABLE:
 			frappe.throw(_("Only a Draft or a Rejected campaign can be submitted."))
 		messages.check_ready(self)
-		return self._move(
+		self._move(
 			"Submitted",
 			EDITABLE,
 			[MANAGER],
@@ -135,6 +132,8 @@ class OANCampaign(Document):
 			reject_reason=None,
 			ever_submitted=1,
 		)
+		self._notify_approvers()
+		return self.status
 
 	@frappe.whitelist()
 	def approve(self):
@@ -149,11 +148,15 @@ class OANCampaign(Document):
 	def reject(self, reason: str):
 		if not (reason or "").strip():
 			frappe.throw(_("Give a reason for the rejection."))
-		return self._move("Rejected", ("Submitted",), [APPROVER], reject_reason=reason.strip())
+		self._move("Rejected", ("Submitted",), [APPROVER], reject_reason=reason.strip())
+		self._notify_maker(_("Campaign rejected: {0}").format(self.campaign_name), reason.strip())
+		return self.status
 
 	@frappe.whitelist()
 	def pause(self):
-		return self._move("Paused", ("Running",), [MANAGER, APPROVER])
+		self._move("Paused", ("Running",), [MANAGER, APPROVER])
+		self._notify_maker(_("Campaign paused: {0}").format(self.campaign_name))
+		return self.status
 
 	@frappe.whitelist()
 	def resume(self):
@@ -196,6 +199,27 @@ class OANCampaign(Document):
 			frappe.throw(_("Only an Approved campaign can start."))
 		self.status = "Running"
 		self._save_transition()
+		self._notify_maker(_("Campaign started sending: {0}").format(self.campaign_name))
+
+	def _notify_approvers(self):
+		from oan_auth_service.api.v1.notifications import notify_users
+
+		approvers = frappe.get_all(
+			"Has Role", filters={"role": APPROVER, "parenttype": "User"}, pluck="parent"
+		)
+		notify_users(
+			approvers,
+			_("Campaign waiting for approval: {0}").format(self.campaign_name),
+			doctype=self.doctype,
+			docname=self.name,
+		)
+
+	def _notify_maker(self, subject: str, message: str | None = None):
+		if not self.maker:
+			return
+		from oan_auth_service.api.v1.notifications import notify_users
+
+		notify_users([self.maker], subject, message=message, doctype=self.doctype, docname=self.name)
 
 	def mark_completed(self):
 		self.reload()

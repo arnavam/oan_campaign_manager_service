@@ -12,7 +12,7 @@ Settings ("Registration Event Token") in the ``X-OAN-Event-Token`` header and a 
         "person_reference": "FR-0001",                    // the same reference the waves use
         "phone": "+251900000101",                         // optional: none means No Phone
         "language": "en",                                 // optional: en gives English, else Amharic
-        "woreda_code": "ET040801"                         // optional: for the woreda statistics
+        "area_code": "ET040801"                         // optional: for the woreda statistics
     }
 
 The person is added to the audience's always-on invitation campaign named in the
@@ -52,8 +52,8 @@ AUDIENCE_FIELDS = {
 }
 EVENT_ID = re.compile(r"^[\w.:@/-]{1,140}$")
 REFERENCE = re.compile(r"^[\w.:@/-]{1,140}$")
-WOREDA_CODE = re.compile(r"^[A-Za-z0-9_-]{2,32}$")
-FIELDS = {"event_id", "audience", "person_reference", "phone", "language", "woreda_code"}
+AREA_CODE = re.compile(r"^[A-Za-z0-9_-]{2,32}$")
+FIELDS = {"event_id", "audience", "person_reference", "phone", "language", "area_code"}
 
 
 class BadEvent(frappe.ValidationError):
@@ -83,7 +83,7 @@ def add_person(
 	person_reference: str,
 	phone: str | None = None,
 	language: str | None = None,
-	woreda_code: str | None = None,
+	area_code: str | None = None,
 ) -> dict:
 	"""Add one person to the audience's always-on campaign. Idempotent by ``event_id``."""
 	done = frappe.db.get_value(waves.RECIPIENT, {"event_id": event_id}, ["name", "state"], as_dict=True)
@@ -109,7 +109,7 @@ def add_person(
 	# Outside the sending hours or at the cap the invitation waits; the scheduler queues it.
 	hold = not waves.may_queue_now(doc, settings, text["parts"], now)
 	try:
-		state = waves.invite(doc, person, woreda_code, text, event_id=event_id, now=now, hold=hold)
+		state = waves.invite(doc, person, area_code, text, event_id=event_id, now=now, hold=hold)
 	except (frappe.UniqueValidationError, frappe.DuplicateEntryError):
 		# The same event arrived twice at once: the other request recorded it.
 		frappe.db.rollback()
@@ -143,18 +143,18 @@ def _read_event() -> dict:
 		raise BadEvent(_("audience must be one of {0}.").format(", ".join(AUDIENCE_FIELDS)))
 	if not (isinstance(reference, str) and REFERENCE.match(reference)):
 		raise BadEvent(_("person_reference is required: 1 to 140 letters, digits or . : @ / - _"))
-	phone, language, woreda = data.get("phone"), data.get("language"), data.get("woreda_code")
+	phone, language, area = data.get("phone"), data.get("language"), data.get("area_code")
 	if phone is not None and not isinstance(phone, str):
 		raise BadEvent(_("phone must be text."))  # never echoed: it is a phone number
 	if language is not None and not isinstance(language, str):
 		raise BadEvent(_("language must be a language code such as en or am."))
-	if woreda is not None and not (isinstance(woreda, str) and WOREDA_CODE.match(woreda)):
-		raise BadEvent(_("woreda_code must be a Master Data area code."))
+	if area is not None and not (isinstance(area, str) and AREA_CODE.match(area)):
+		raise BadEvent(_("area_code must be a Master Data area code."))
 	return {
 		"event_id": event_id,
 		"audience": audience,
 		"person_reference": reference,
 		"phone": phone or None,
 		"language": language,
-		"woreda_code": woreda,
+		"area_code": area,
 	}

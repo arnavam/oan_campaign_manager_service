@@ -16,14 +16,13 @@ from frappe.utils import cint
 from oan_auth_service.api.utils import (
 	api_doc,
 	handle_api_errors,
-	require_role,
 	success_response,
 	validate_request,
 )
 from pydantic import Field
 
 from oan_campaigns import statistics
-from oan_campaigns.rest.v1._common import READ_ROLES, TIER_READ, Body, Text, route, text
+from oan_campaigns.rest.v1._common import TIER_READ, Body, Text, route, text
 
 
 class UsageQuery(Body):
@@ -39,13 +38,8 @@ def _month(value: str | None) -> str | None:
 	return value
 
 
-def _rate(sent: int, delivered: int) -> float | None:
-	return round(delivered / sent, 4) if sent else None
-
-
 @route("/campaign-usage", methods=("GET",), summary="Usage", tier=TIER_READ)
 @handle_api_errors
-@require_role(READ_ROLES)
 @validate_request(UsageQuery)
 @api_doc(
 	summary="Usage",
@@ -54,6 +48,7 @@ def _rate(sent: int, delivered: int) -> float | None:
 	tags=["Usage"],
 )
 def get_usage(**kwargs):
+	frappe.has_permission("Campaign Usage", "read", throw=True)
 	month_from = kwargs["month_from"]
 	month_to = kwargs["month_to"]
 	sponsor = kwargs["sponsor"]
@@ -82,7 +77,7 @@ def get_usage(**kwargs):
 				"campaign_name": names.get(r.campaign),
 				"parts_sent": sent,
 				"parts_delivered": delivered,
-				"delivery_rate": _rate(sent, delivered),
+				"delivery_rate": round(delivered / sent, 4) if sent else None,
 			}
 		)
 	total_sent = sum(line["parts_sent"] for line in lines)
@@ -97,7 +92,7 @@ def get_usage(**kwargs):
 			"totals": {
 				"parts_sent": total_sent,
 				"parts_delivered": total_delivered,
-				"delivery_rate": _rate(total_sent, total_delivered),
+				"delivery_rate": round(total_delivered / total_sent, 4) if total_sent else None,
 			},
 		},
 		message=_("Usage retrieved"),
